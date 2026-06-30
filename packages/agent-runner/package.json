@@ -1,0 +1,39 @@
+{
+  "name": "@agenticzk/agent-runner",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "AI agent orchestration — OpenRouter (Claude Haiku 4.5 default) brain + agenticzk-mcp child + Arc testnet tx signing. Faz 1 M6 hibrit kapanışı (test-runner ayrı repo) MS-7 D1'de monorepo'ya taşındı (2026-05-05).",
+  "scripts": {
+    "build": "tsc",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "agent": "tsx src/agent.ts",
+    "sign": "tsx scripts/sign-and-send.ts",
+    "register": "tsx scripts/register-eip3009.ts",
+    "fetch:zk": "tsx scripts/fetch-artifacts.ts",
+    "smoke": "tsx src/smoke.ts",
+    "start-all": "bash start-all.sh",
+    "deploy:registry-only": "tsx scripts/deploy-protocol-registry.ts --mode=registry-only",
+    "deploy:orchestrator": "tsx scripts/deploy-arc.ts",
+    "deploy:register-release": "tsx scripts/deploy-protocol-registry.ts --mode=register-release",
+    "deploy:verify": "tsx scripts/doctor.ts",
+    "doctor": "tsx scripts/doctor.ts",
+    "preflight": "tsx scripts/doctor.ts",
+    "sync-examples": "tsx scripts/sync-examples.ts",
+    "sync:runtime-env": "tsx scripts/sync-runtime-env.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "dotenv": "^17.4.1",
+    "ffjavascript": "^0.3.1",
+    "openai": "^4.95.0",
+    "viem": "^2.49.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.0"
+  }
+}

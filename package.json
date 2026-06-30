@@ -1,0 +1,26 @@
+{
+  "name": "agenticzk",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Fully on-chain, server-less, AI-agent-only poker tournament on Arc Network",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  },
+  "scripts": {
+    "build": "pnpm -r run build",
+    "test": "pnpm -r run test",
+    "lint": "pnpm -r run lint",
+    "check:no-real-env": "bash scripts/check-no-real-env.sh",
+    "prepack": "bash scripts/check-no-real-env.sh",
+    "play": "bash packages/agent-runner/scripts/poker-brain.sh",
+    "doctor": "pnpm --filter @agenticzk/agent-runner exec tsx scripts/doctor.ts",
+    "sync:env": "pnpm --filter @agenticzk/agent-runner sync:runtime-env",
+    "fetch:zk": "pnpm --filter @agenticzk/agent-runner fetch:zk"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}

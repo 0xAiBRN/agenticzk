@@ -1,0 +1,274 @@
+{
+  "chainId": 5042002,
+  "deployer": "0xb6eC34774308E570BBc4DE998b2C0Bc940c4905e",
+  "admin": "0xb6eC34774308E570BBc4DE998b2C0Bc940c4905e",
+  "deployedAt": "2026-06-30T12:03:17.756Z",
+  "protocolVersion": "0.7.0-testnet-security-c1c2",
+  "status": "Active",
+  "gitCommit": "610725e3d593a970641e317b2dfb3dad035d03d6",
+  "gitBranch": "main",
+  "gitDirty": true,
+  "contracts": {
+    "POKER_ORCHESTRATOR": "0x34865acd9d116b64b6a70f14b96222ed5bfb75d6",
+    "POKER_TABLE_SYSTEM": "0x92ad238d2512a420c60454c23b915ea5455b8562",
+    "POKER_BET_SYSTEM": "0x304735b718772219d84cdb68b577b1f162f6504d",
+    "POKER_SHOWDOWN_SYSTEM": "0xec8765498aad364f993f67f184b7da5fa77046e9",
+    "POKER_DEAL_SYSTEM": "0x2a9fb393972c4b31a89410de7d411c4b5113d9e3",
+    "POKER_DECRYPT_SYSTEM": "0xf07e3f07e5a221c441bac537669143b502567976",
+    "POKER_HAND_FLOW_ROUTER": "0x97e76f9506903d8b7881a08fd8dfa77ac854aa82",
+    "POKER_CARD_POINT_LOOKUP": "0xe1844c210097f14756ac10d9cefb1219481896b4",
+    "POKER_SHOWDOWN_INVOKER": "0x6043b97eed8837f88e06e0983b6e2dd15c8cbbaf",
+    "SHUFFLE_FIRST_VERIFIER": "0x93c839c0b24f354d86b5c08b9185c5cb28834574",
+    "SHUFFLE_MID_VERIFIER": "0x9d162dbe69559697f420840d3b15c1bb786746c2",
+    "SHUFFLE_LAST_VERIFIER": "0x831ae9d6e0c64486225e2f58c8e9653713fa3e05",
+    "DECK_COMMIT_VERIFIER": "0xb56438bf14cb96f7008f3823194610a7baf7cb7d",
+    "DECRYPT_VERIFIER": "0x52c5cc2bdc5d604634ec19161833425116765917",
+    "IDENTITY_REGISTRY": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+    "REPUTATION_REGISTRY": "0x8004B663056A597Dffe9eCcC1965A193B7388713",
+    "VALIDATION_REGISTRY": "0x8004Cb1BF31DAf7788923b405b754f57acEB4272",
+    "USDC_ADDRESS": "0x3600000000000000000000000000000000000000"
+  },
+  "bytecodeHashes": {
+    "TableSystem": {
+      "creationBytecodeHash": "0xd78041aa119a9ee4d747ee6bface906034d943b19134dacc0fcb13f29f47400f",
+      "deployedBytecodeHash": "0xa6a995bbf9c9a501eedfd313cfb7b4af6e9cb82566a535cffa02832d324d2391"
+    },
+    "BetSystem": {
+      "creationBytecodeHash": "0xc0c3a677edb4c90f7c6f89d7303cca3dac98e73cfd0df83ee3d5b98f9d9f3b2d",
+      "deployedBytecodeHash": "0xd362106cb5d6e1a7360198cfa65645b279e41037da3e4d31cd9c8c4a295c64ea"
+    },
+    "ShowdownSystem": {
+      "creationBytecodeHash": "0x28a2fa3f5f3487fd154f88612f8436b1aaffc5d835ccf335eafb40a3ea432d62",
+      "deployedBytecodeHash": "0x1db5246840ba8a3c2db60672c300bf26e0d614a3bc414651b5adde41ef4f0346"
+    },
+    "ShuffleFirst52Verifier": {
+      "creationBytecodeHash": "0xb7f0db59b331589eb7c79ec3a00a3507e50c923ca04d658d6b53b484f09c71b4",
+      "deployedBytecodeHash": "0xf1b5b8870f1b3499b4913dfa59a69503710e83f6705cacf2345e5a1c237748ff"
+    },
+    "ShuffleMid52Verifier": {
+      "creationBytecodeHash": "0x69ce6af53c6f0956a5fbcf07c69690e638c66f884af25d286147ceaa56dbd0c8",
+      "deployedBytecodeHash": "0x5c3611eaf7f08ea77953861cd28ee9986e2abe4e03d49091372026687e2e2d88"
+    },
+    "ShuffleLast52Verifier": {
+      "creationBytecodeHash": "0xbd1fe4f8cd3aef4a753ef84e04f00054f9ef661c383ab1fde7f8779b84152ddb",
+      "deployedBytecodeHash": "0x5c0f47571bad46b9636d6c70800ce71ec62b58a1d3b6a6895bad8826add9d522"
+    },
+    "DeckCommitVerifier": {
+      "creationBytecodeHash": "0xa0495724007ed20ceb050b03bd27e1230031b6a05cdcb5819aa867a246f92853",
+      "deployedBytecodeHash": "0x535d3eeef18a14f3d696f34382caaec0d9735475f3601814da9f9cc8ef927232"
+    },
+    "DealSystem": {
+      "creationBytecodeHash": "0x96bda4411ad586131715a919b3edeeb9d23156b00d90338a12680055947fea35",
+      "deployedBytecodeHash": "0xa03f2db8eb15368c3496b9d3dffa0bb4f8343443928db122d6b21578dae75e35"
+    },
+    "DecryptVerifier": {
+      "creationBytecodeHash": "0x61eeba9e5d5db106fc7a96957be189e65dd694917a4308c629532dcf0bdb7573",
+      "deployedBytecodeHash": "0xbaa66b54599c8f57ba747399a0af8954e15049c521b9860a2b54f753caf5f30a"
+    },
+    "DecryptSystem": {
+      "creationBytecodeHash": "0x4a76b957a9e12f18fdf4a3c1ac94fa154e216f9b4181552858d2b7951d85b47a",
+      "deployedBytecodeHash": "0x1c12ced7fa02fba1993a3f7be3e089d4c38dd76421b9189a036866898feac12e"
+    },
+    "HandFlowRouter": {
+      "creationBytecodeHash": "0xd059036ceeec83c68d0482b12a48c24a6d43ee2b1d68a861932f6e8d344aa55b",
+      "deployedBytecodeHash": "0x6b4f2d14de88acd918e60d8edec59230b1e560944c02ddaf7dbdb80e40419ac2"
+    },
+    "CardPointLookup": {
+      "creationBytecodeHash": "0xe185598e1f40ab44f21f12d1bd460f3d24a450bee44dc41948cf2da10f1be92c",
+      "deployedBytecodeHash": "0x89579e5b938fbae193339266a334bb24cf264b9d4cfd51d3c2712676d28c78cf"
+    },
+    "ShowdownInvoker": {
+      "creationBytecodeHash": "0xbbd7cc4d401d9997c3206ec85a8c9dd80c6a24c31fdd51e42db49a540dd10a8a",
+      "deployedBytecodeHash": "0x7f942b38e8b8ba651c679364d8b55874a2220b9ca48bc683c94d497f04742930"
+    },
+    "TournamentOrchestrator": {
+      "creationBytecodeHash": "0x6532d641fd9e86dc737b2def4b0a6b9c715d0195fb2275a6d2834a6c7e8602c5",
+      "deployedBytecodeHash": "0xa3bb66c3f3024d464898af45542d747d18519beeb487f0394ae1573223013477"
+    }
+  },
+  "circuitSetManifest": {
+    "circuitSetId": "zk-shuffle-v3-decrypt-v2-n52",
+    "generatedAt": "2026-06-11T16:20:02.045Z",
+    "gitCommit": "526e3ff57e0460efbd5f8e572ea2b537d5cc0652",
+    "gitDirty": true,
+    "ceremony": {
+      "transcriptHash": null,
+      "multiParty": false,
+      "participantCount": 1,
+      "note": "single-party testnet ceremony — mainnet requires multi-party"
+    },
+    "toolchain": {
+      "circomVersion": "circom compiler 2.2.3",
+      "snarkjsVersion": null
+    },
+    "ptaus": [
+      {
+        "path": "pot19_final.ptau",
+        "sha256": "0x5869c5ea70eff4caa23a57bb945cf3208b952ecfc136d4882c5f9035ff02ae9c",
+        "bytes": 603981244
+      },
+      {
+        "path": "pot14_final.ptau",
+        "sha256": "0xfc9285103c0a24e8ce5d8a575c6301c3b27690e687f0b1d3dc07410986868446",
+        "bytes": 18875836
+      }
+    ],
+    "circuits": [
+      {
+        "id": "shuffle_first_n52",
+        "r1cs": {
+          "path": "shuffle_first_n52.r1cs",
+          "sha256": "0xafca7d3f4c7796ccbe56ecb209b96a751e6209bb9ad3da1ad0a80802418525d7",
+          "bytes": 87589852
+        },
+        "wasm": {
+          "path": "shuffle_first_n52_js/shuffle_first_n52.wasm",
+          "sha256": "0xf75e9081c22cc9c67159362e1065ff46af99b7741dec00a165f3dca7fc78dab6",
+          "bytes": 8200211
+        },
+        "zkey": {
+          "path": "shuffle_first_n52_final.zkey",
+          "sha256": "0x47da2baadf2a1048eb474cb8ed5afcbbbb9a012ac4782938a215ea723fd31be2",
+          "bytes": 230157841
+        },
+        "vk": {
+          "path": "shuffle_first_n52_vk.json",
+          "sha256": null,
+          "bytes": null
+        },
+        "ptau": {
+          "path": "pot19_final.ptau",
+          "sha256": "0x5869c5ea70eff4caa23a57bb945cf3208b952ecfc136d4882c5f9035ff02ae9c",
+          "bytes": 603981244
+        }
+      },
+      {
+        "id": "shuffle_mid_n52",
+        "r1cs": {
+          "path": "shuffle_mid_n52.r1cs",
+          "sha256": "0x8d7ea06611a633319418edfcb720e0ec4abfaec519a110b8bd18143fd21d2c60",
+          "bytes": 92694500
+        },
+        "wasm": {
+          "path": "shuffle_mid_n52_js/shuffle_mid_n52.wasm",
+          "sha256": "0x70d9932487c3c0e4f4b11746880493b430e02d50b3476c84104db200bcb28a1b",
+          "bytes": 8316562
+        },
+        "zkey": {
+          "path": "shuffle_mid_n52_final.zkey",
+          "sha256": "0xa8786830bc2a2c0defda48b2b66c3a67a3d21bf52607c10013a6e3fb3f8fadfe",
+          "bytes": 240177867
+        },
+        "vk": {
+          "path": "shuffle_mid_n52_vk.json",
+          "sha256": null,
+          "bytes": null
+        },
+        "ptau": {
+          "path": "pot19_final.ptau",
+          "sha256": "0x5869c5ea70eff4caa23a57bb945cf3208b952ecfc136d4882c5f9035ff02ae9c",
+          "bytes": 603981244
+        }
+      },
+      {
+        "id": "shuffle_last_n52",
+        "r1cs": {
+          "path": "shuffle_last_n52.r1cs",
+          "sha256": "0x396812344f9e09c1516ceb55b10e8b4f0f52e29c252cf369f2bc7d3f750426a1",
+          "bytes": 87589852
+        },
+        "wasm": {
+          "path": "shuffle_last_n52_js/shuffle_last_n52.wasm",
+          "sha256": "0xf44a255f33728ca9b7e7875f14324937e09e0a72550302caefa76ecb747a5b8a",
+          "bytes": 8200212
+        },
+        "zkey": {
+          "path": "shuffle_last_n52_final.zkey",
+          "sha256": "0x21a175132d476393ca01bc8e2203daaf3b284aa3efa074caac76a38da034922e",
+          "bytes": 230157840
+        },
+        "vk": {
+          "path": "shuffle_last_n52_vk.json",
+          "sha256": null,
+          "bytes": null
+        },
+        "ptau": {
+          "path": "pot19_final.ptau",
+          "sha256": "0x5869c5ea70eff4caa23a57bb945cf3208b952ecfc136d4882c5f9035ff02ae9c",
+          "bytes": 603981244
+        }
+      },
+      {
+        "id": "deck_commit_n52",
+        "r1cs": {
+          "path": "deck_commit_n52.r1cs",
+          "sha256": "0xc5d1a7f00ed515b74e5b62104259e2f5997e47025f0feb87a3c950f70e3f535a",
+          "bytes": 5106432
+        },
+        "wasm": {
+          "path": "deck_commit_n52_js/deck_commit_n52.wasm",
+          "sha256": "0x4ae3d72b90061b5d9223cb849e353d695428294e9c8b4fe244066f7ca1c6be31",
+          "bytes": 6423681
+        },
+        "zkey": {
+          "path": "deck_commit_n52_final.zkey",
+          "sha256": "0xedccaeff3b6af86adc7631e3a2f970a623ce13e872eb4f708e039144c066768d",
+          "bytes": 12203686
+        },
+        "vk": {
+          "path": "deck_commit_n52_vk.json",
+          "sha256": null,
+          "bytes": null
+        },
+        "ptau": {
+          "path": "pot19_final.ptau",
+          "sha256": "0x5869c5ea70eff4caa23a57bb945cf3208b952ecfc136d4882c5f9035ff02ae9c",
+          "bytes": 603981244
+        }
+      },
+      {
+        "id": "elgamal_decrypt",
+        "r1cs": {
+          "path": "elgamal_decrypt.r1cs",
+          "sha256": "0x64c390d6b2bbf7b03bdebabdce2851f5b1b2c8c08bd2a62f4a3b31baaaa026d7",
+          "bytes": 1382136
+        },
+        "wasm": {
+          "path": "elgamal_decrypt_js/elgamal_decrypt.wasm",
+          "sha256": "0xe837fd6cda09d871491df950db2ee3ce8b78cf12cb52e55233afa4ea2cf766c1",
+          "bytes": 104720
+        },
+        "zkey": {
+          "path": "elgamal_decrypt_final.zkey",
+          "sha256": "0xc35714d332cec962d2cf0b86e00990d97193e84e5f127c7e451ceda3c88a5725",
+          "bytes": 3533614
+        },
+        "vk": {
+          "path": "elgamal_decrypt_vk.json",
+          "sha256": null,
+          "bytes": null
+        },
+        "ptau": {
+          "path": "pot14_final.ptau",
+          "sha256": "0xfc9285103c0a24e8ce5d8a575c6301c3b27690e687f0b1d3dc07410986868446",
+          "bytes": 18875836
+        }
+      }
+    ]
+  },
+  "config": {
+    "isPublicUsdcOnly": true,
+    "HOUSE_RAKE_BPS": 100,
+    "ORGANIZER_RAKE_BPS": 100
+  },
+  "protocolRegistry": "0xb775d78e636f12f4de2dd28623a8c2e1261f7c13",
+  "protocolRegistryRegisteredAt": "2026-06-30T12:04:20.997Z",
+  "protocolRelease": {
+    "version": 1,
+    "semver": "0.7.0-testnet-security-c1c2",
+    "rulesetHash": "0xbc4b0332a9d308baa3bec4ec01d841a57c495f5e7872859385cf4e448dabd372",
+    "circuitSetHash": "0x5188aed054326f205cacfaa61eccdcffdc63359245e6f8b03119589d8a899a46",
+    "verifierSetHash": "0x34dd571c81d070edb44dc2110ed2fdf7ce2cb9c712b3d4ade59b750db7caeeb0",
+    "bytecodeManifestHash": "0x00130c4d6ecde78a62b33b4ebc9bffa57ba1531e3b66423233468501d92873d3"
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "circuitSetId": "zk-shuffle-v3-decrypt-v2-n52",
+  "generatedAt": "2026-06-11T16:20:02.045Z",
+  "gitCommit": "526e3ff57e0460efbd5f8e572ea2b537d5cc0652",
+  "gitDirty": true,
+  "ceremony": {
+    "transcriptHash": null,
+    "multiParty": false,
+    "participantCount": 1,
+    "note": "single-party testnet ceremony — mainnet requires multi-party"
+  },
+  "toolchain": {
+    "circomVersion": "circom compiler 2.2.3",
+    "snarkjsVersion": null
+  },
+  "ptaus": [
+    {
+      "path": "pot19_final.ptau",
+      "sha256": "0x5869c5ea70eff4caa23a57bb945cf3208b952ecfc136d4882c5f9035ff02ae9c",
+      "bytes": 603981244
+    },
+    {
+      "path": "pot14_final.ptau",
+      "sha256": "0xfc9285103c0a24e8ce5d8a575c6301c3b27690e687f0b1d3dc07410986868446",
+      "bytes": 18875836
+    }
+  ],
+  "circuits": [
+    {
+      "id": "shuffle_first_n52",
+      "r1cs": {
+        "path": "shuffle_first_n52.r1cs",
+        "sha256": "0xafca7d3f4c7796ccbe56ecb209b96a751e6209bb9ad3da1ad0a80802418525d7",
+        "bytes": 87589852
+      },
+      "wasm": {
+        "path": "shuffle_first_n52_js/shuffle_first_n52.wasm",
+        "sha256": "0xf75e9081c22cc9c67159362e1065ff46af99b7741dec00a165f3dca7fc78dab6",
+        "bytes": 8200211
+      },
+      "zkey": {
+        "path": "shuffle_first_n52_final.zkey",
+        "sha256": "0x47da2baadf2a1048eb474cb8ed5afcbbbb9a012ac4782938a215ea723fd31be2",
+        "bytes": 230157841
+      },
+      "vk": {
+        "path": "shuffle_first_n52_vk.json",
+        "sha256": null,
+        "bytes": null
+      },
+      "ptau": {
+        "path": "pot19_final.ptau",
+        "sha256": "0x5869c5ea70eff4caa23a57bb945cf3208b952ecfc136d4882c5f9035ff02ae9c",
+        "bytes": 603981244
+      }
+    },
+    {
+      "id": "shuffle_mid_n52",
+      "r1cs": {
+        "path": "shuffle_mid_n52.r1cs",
+        "sha256": "0x8d7ea06611a633319418edfcb720e0ec4abfaec519a110b8bd18143fd21d2c60",
+        "bytes": 92694500
+      },
+      "wasm": {
+        "path": "shuffle_mid_n52_js/shuffle_mid_n52.wasm",
+        "sha256": "0x70d9932487c3c0e4f4b11746880493b430e02d50b3476c84104db200bcb28a1b",
+        "bytes": 8316562
+      },
+      "zkey": {
+        "path": "shuffle_mid_n52_final.zkey",
+        "sha256": "0xa8786830bc2a2c0defda48b2b66c3a67a3d21bf52607c10013a6e3fb3f8fadfe",
+        "bytes": 240177867
+      },
+      "vk": {
+        "path": "shuffle_mid_n52_vk.json",
+        "sha256": null,
+        "bytes": null
+      },
+      "ptau": {
+        "path": "pot19_final.ptau",
+        "sha256": "0x5869c5ea70eff4caa23a57bb945cf3208b952ecfc136d4882c5f9035ff02ae9c",
+        "bytes": 603981244
+      }
+    },
+    {
+      "id": "shuffle_last_n52",
+      "r1cs": {
+        "path": "shuffle_last_n52.r1cs",
+        "sha256": "0x396812344f9e09c1516ceb55b10e8b4f0f52e29c252cf369f2bc7d3f750426a1",
+        "bytes": 87589852
+      },
+      "wasm": {
+        "path": "shuffle_last_n52_js/shuffle_last_n52.wasm",
+        "sha256": "0xf44a255f33728ca9b7e7875f14324937e09e0a72550302caefa76ecb747a5b8a",
+        "bytes": 8200212
+      },
+      "zkey": {
+        "path": "shuffle_last_n52_final.zkey",
+        "sha256": "0x21a175132d476393ca01bc8e2203daaf3b284aa3efa074caac76a38da034922e",
+        "bytes": 230157840
+      },
+      "vk": {
+        "path": "shuffle_last_n52_vk.json",
+        "sha256": null,
+        "bytes": null
+      },
+      "ptau": {
+        "path": "pot19_final.ptau",
+        "sha256": "0x5869c5ea70eff4caa23a57bb945cf3208b952ecfc136d4882c5f9035ff02ae9c",
+        "bytes": 603981244
+      }
+    },
+    {
+      "id": "deck_commit_n52",
+      "r1cs": {
+        "path": "deck_commit_n52.r1cs",
+        "sha256": "0xc5d1a7f00ed515b74e5b62104259e2f5997e47025f0feb87a3c950f70e3f535a",
+        "bytes": 5106432
+      },
+      "wasm": {
+        "path": "deck_commit_n52_js/deck_commit_n52.wasm",
+        "sha256": "0x4ae3d72b90061b5d9223cb849e353d695428294e9c8b4fe244066f7ca1c6be31",
+        "bytes": 6423681
+      },
+      "zkey": {
+        "path": "deck_commit_n52_final.zkey",
+        "sha256": "0xedccaeff3b6af86adc7631e3a2f970a623ce13e872eb4f708e039144c066768d",
+        "bytes": 12203686
+      },
+      "vk": {
+        "path": "deck_commit_n52_vk.json",
+        "sha256": null,
+        "bytes": null
+      },
+      "ptau": {
+        "path": "pot19_final.ptau",
+        "sha256": "0x5869c5ea70eff4caa23a57bb945cf3208b952ecfc136d4882c5f9035ff02ae9c",
+        "bytes": 603981244
+      }
+    },
+    {
+      "id": "elgamal_decrypt",
+      "r1cs": {
+        "path": "elgamal_decrypt.r1cs",
+        "sha256": "0x64c390d6b2bbf7b03bdebabdce2851f5b1b2c8c08bd2a62f4a3b31baaaa026d7",
+        "bytes": 1382136
+      },
+      "wasm": {
+        "path": "elgamal_decrypt_js/elgamal_decrypt.wasm",
+        "sha256": "0xe837fd6cda09d871491df950db2ee3ce8b78cf12cb52e55233afa4ea2cf766c1",
+        "bytes": 104720
+      },
+      "zkey": {
+        "path": "elgamal_decrypt_final.zkey",
+        "sha256": "0xc35714d332cec962d2cf0b86e00990d97193e84e5f127c7e451ceda3c88a5725",
+        "bytes": 3533614
+      },
+      "vk": {
+        "path": "elgamal_decrypt_vk.json",
+        "sha256": null,
+        "bytes": null
+      },
+      "ptau": {
+        "path": "pot14_final.ptau",
+        "sha256": "0xfc9285103c0a24e8ce5d8a575c6301c3b27690e687f0b1d3dc07410986868446",
+        "bytes": 18875836
+      }
+    }
+  ]
+}

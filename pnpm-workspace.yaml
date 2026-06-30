@@ -1,0 +1,14 @@
+packages:
+  - "packages/agent-runner"
+  - "packages/circuits"
+  - "packages/contracts"
+
+# Security-pin overrides (moved here from package.json `pnpm.overrides` 2026-06-28 to
+# stop the lockfile churn — pnpm 10+ deprecated the package.json location and a fresh
+# `pnpm install` would re-write pnpm-lock.yaml every time, blocking `git pull`). Locked
+# to the vulnerability-free minimums published at the time of the move.
+overrides:
+  axios: "^1.16.0"
+  ip-address: "^10.2.0"
+  hono: ">=4.12.16"
+  fast-uri: ">=3.1.1"

@@ -1,0 +1,62 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+test = "test"
+script = "script"
+cache_path = "cache"
+
+solc_version = "0.8.28"
+evm_version = "prague"
+optimizer = true
+optimizer_runs = 200
+# via_ir = false default — CI/lint/fmt hızı için kapalı.
+# Üretim derlemeleri (build/test/test:gas/deploy:arc:*) package.json
+# script'leri tarafından `--via-ir` CLI flag'i ile zorlanır.
+# TournamentOrchestrator stack-too-deep için via-ir zorunlu;
+# `forge build` (flag'sız) bilerek başarısız — production path package.json.
+via_ir = false
+# EIP-170 strict (24,576 byte runtime). Yol A (SSTORE2 + Solady) ile
+# ShuffleEncrypt52Verifier IC[418] blob'u 2 SSTORE2 pointer'a taşındı —
+# main verifier runtime ~18.5 KB (M6.G-B3.3, 2026-04-27).
+
+fs_permissions = [
+    { access = "read", path = "./out" },
+    { access = "read", path = "./" },
+    { access = "read", path = "../circuits/build" },
+    # MS-6 oracle pipeline — HandEvalOracleDumpTest writes CSV here.
+    { access = "read-write", path = "./scripts/handeval-oracle/fixtures" },
+]
+
+[profile.default.fuzz]
+runs = 256
+
+[profile.ci]
+fuzz = { runs = 10_000 }
+
+# R-07 audit 2026-05-09 — lint suppression policy
+#
+# Test ve mock kod tamamen ignore (test code = mock token transferleri her
+# zaman güvenli, audit-relevant değil; mock'lar zaten sembolik ABI taklidi).
+#
+# Üretim kodunda (src/) `unsafe-typecast` ve `erc20-unchecked-transfer`
+# global suppress edildi — kalan iki rule:
+#   - unsafe-typecast: Tüm cast'ler audit'te (codextest1 ShowdownInvoker
+#     truncation H1/H2 fix dahil) precondition-bounded; lint heuristic
+#     value range'i göremiyor.
+#   - erc20-unchecked-transfer: Pre-pay ledger pattern (delta-check
+#     kullanımı + Bug 1 mitigation 2-step pattern) zaten dönüş değeri
+#     kontrolünden daha güçlü; lint return bool kontrolünü sayar.
+#
+# Detay: `agenticzk-audit/ARCENT_POKER_LOCAL_COMMITTED_REMAINING_ISSUES_2026-05-09.md`
+[lint]
+exclude_lints = ["unsafe-typecast", "erc20-unchecked-transfer"]
+ignore = ["test/**", "src/mocks/**"]
+
+[rpc_endpoints]
+arc_testnet = "https://rpc.testnet.arc.network"
+local = "http://127.0.0.1:8545"
+
+[etherscan]
+# Arc testnet explorer
+arc_testnet = { key = "${ARC_EXPLORER_KEY}", url = "https://testnet.arcscan.app/api", chain = 5042002 }

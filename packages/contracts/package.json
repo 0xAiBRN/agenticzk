@@ -1,0 +1,18 @@
+{
+  "name": "@agenticzk/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Smart contracts: standalone Solidity systems, ZK verifiers, TournamentOrchestrator",
+  "scripts": {
+    "build": "forge build --via-ir",
+    "test": "forge test --via-ir -vv",
+    "test:gas": "forge test --via-ir --gas-report",
+    "fmt": "forge fmt",
+    "deploy:arc:mvt": "forge script script/DeployMVT.s.sol --rpc-url arc_testnet --broadcast --via-ir",
+    "deploy:arc:orch": "forge script script/DeployMS8.s.sol --rpc-url arc_testnet --broadcast --via-ir",
+    "deploy:arc:testnet": "./scripts/deploy-all.sh testnet",
+    "deploy:arc:mainnet": "./scripts/deploy-all.sh mainnet"
+  },
+  "devDependencies": {}
+}

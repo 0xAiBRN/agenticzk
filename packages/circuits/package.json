@@ -1,0 +1,21 @@
+{
+  "name": "@agenticzk/circuits",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Circom ZK circuits: shuffle, decrypt, bn254 linchpin toy circuit",
+  "scripts": {
+    "compile:linchpin": "bash scripts/compile-linchpin.sh",
+    "compile:shuffle": "bash scripts/compile-shuffle.sh",
+    "fixture:r0": "node scripts/gen-fixture-r0.js",
+    "fixture:r-suborder": "node scripts/gen-fixture-r-suborder.js",
+    "fixture:identity-perm": "node scripts/gen-fixture-identity-perm.js",
+    "fixture:decrypt-boycott": "node scripts/gen-fixture-decrypt-boycott.js",
+    "fixture:all": "node scripts/gen-fixture-r0.js && node scripts/gen-fixture-r-suborder.js && node scripts/gen-fixture-identity-perm.js && node scripts/gen-fixture-decrypt-boycott.js"
+  },
+  "devDependencies": {
+    "circomlib": "^2.0.5",
+    "ffjavascript": "^0.3.1"
+  }
+}

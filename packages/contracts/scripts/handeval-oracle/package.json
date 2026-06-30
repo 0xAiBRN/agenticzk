@@ -1,0 +1,13 @@
+{
+  "name": "@agenticzk/handeval-oracle",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "MS-6 cactus-kev oracle — pokersolver cross-check for HandEval.sol",
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "pokersolver": "^2.1.4"
+  }
+}

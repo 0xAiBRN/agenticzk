@@ -1,0 +1,4 @@
+forge-std/=lib/forge-std/src/
+solady/=lib/solady/src/
+@latticexyz/world/=node_modules/@latticexyz/world/
+@latticexyz/store/=node_modules/@latticexyz/store/

@@ -1,0 +1,137 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+out/
+cache/
+.turbo/
+
+# Env / secrets
+.env
+.env.*
+*.env
+!.env.example
+.mcp.json
+!.mcp.json.example
+*.key
+private-key.txt
+wallets.json
+# packages/agent-runner/wallets — symlink → ~/wallets master (PK'lar repo'ya sızmaz)
+packages/agent-runner/wallets
+bugtestscript.js
+
+# Local backup files (deploy/env snapshots like latest.json.bak-pre-v3-… — never
+# commit these; the canonical record is the timestamped deployment snapshot JSON).
+*.bak
+*.bak-*
+
+# Foundry
+forge-cache/
+broadcast/
+out/
+packages/contracts/lib/
+
+# Circom build artifacts
+# The generic `build/` rule above also matches packages/circuits/build/; git
+# cannot re-include a file whose parent dir is excluded, so we un-exclude the dir,
+# re-exclude its contents, then re-include ONLY the manifest.
+!packages/circuits/build/
+packages/circuits/build/*
+# H1 (hard-audit 2026-06-12): the circuit-set manifest is the CANONICAL source of
+# the on-chain circuitSetHash and MUST ship committed for clone-and-play boot-verify
+# (computeCircuitSetHash reads its recorded sha256s — no local file re-hash needed).
+# Only this small JSON is tracked; the multi-GB zkey/wasm/r1cs stay ignored above.
+!packages/circuits/build/circuit-set-manifest.json
+packages/circuits/ptau/*.ptau
+*.zkey
+*.r1cs
+*.wasm
+*.sym
+witness.wtns
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Local
+*.local
+.tmp/
+
+# MS-6 oracle pipeline — generated each run, kept out of repo
+packages/contracts/scripts/handeval-oracle/fixtures/
+packages/contracts/scripts/handeval-oracle/node_modules/
+packages/contracts/scripts/handeval-oracle/package-lock.json
+
+# Claude Code lokal workspace — F-14 (Codex pre-mainnet audit 2026-05-20):
+# .claude/ git dışı. Ajan workflow state'i (settings, handoff notları, plan
+# symlink) ürün kodu değil; public repo'ya sızmamalı.
+# İSTİSNA: `.claude/skills/` ÜRÜN özelliğidir (clone-and-play kullanıcısının Mac
+# Claude Code'u "poker oyna" skill'ini buradan keşfeder) → ship edilir.
+.claude/*
+!.claude/skills/
+
+# Root CLAUDE.md — internal AI-assistant ops doc (Sahip-language, [memory]
+# pointers, private→public topology). Sahip kararı 2026-06-07: gizli kalır,
+# public yüzeye çıkmaz. README.md + docs/ + AGENTS.md zaten public-user belgesi.
+/CLAUDE.md
+
+# Lokal araştırma + audit çıktıları + smoke logları (kişisel notlar, kod değil)
+.research/
+.audit/
+.smoke-logs/
+
+# Yedek dosyalar (kaynak ağacında olmamalı, git zaten history tutuyor)
+*.bak
+*.backup
+*.old
+*.orig
+
+# forcodex/ — uzman audit paketi (repo'nun kopyası + MCP'ler + cüzdanlar)
+# tamamen lokal, Sahip uzmana ayrı tarball ile iletir, repo'da sızmaz
+forcodex/
+
+# Codex/Gemini lokal çalışma kopyaları + audit rapor çıktıları (repo kopyaları +
+# raporlar). Tamamen lokal — .audit/.research ile aynı mantık, public repo'ya gitmez.
+codextest4/
+geminitest1/
+
+# G3 (codex re-audit 2026-05-06) — analyzer cursor: son işlenen blok
+# numarası, restart resilience için disk'e persist edilir. Per-analyzer
+# (address suffix) ayrı dosya. Repo'da kalmamalı (lokal state).
+.analyzer-cursor-*.json
+
+# Deploy script intermediate state (resume-aware checkpoint, repo'ya gitmez).
+# Aynı veri tarihli snapshot + latest.json'da kalıcı arşivlenir.
+packages/contracts/deployments/*/progress-current.json
+
+# Timestamped deploy snapshots — write-only archive, deploy-arc regenerates one
+# every run. Only latest.json is load-bearing (all code resolves it). Version
+# history lives in docs/DEPLOYMENT.md + on-chain ProtocolRegistry.
+packages/contracts/deployments/*/20*.json
+!packages/contracts/deployments/*/latest.json
+
+# Sahip lokal notu — Arc topluluğu link listesi, repo'ya gerekmez
+arc-community-links.md
+
+# Local one-off session/test analysis dropped at repo root — never committed
+/pokeranaliz.md
+
+# Test wallet symlink + log dizinleri — lokal-only, public repo'ya HİÇBİR koşulda gitmez
+# Sahip kuralı 2026-05-25: "PK lokal arşivde, public'e gitmez"
+packages/agent-runner/wallets
+packages/agent-runner/logs/
+
+# "poker oyna" skill — runtime brain↔hands file-handshake scratch (req/resp/done +
+# hands.log). Per-game, regenerated each run; never committed.
+packages/agent-runner/.poker-handshake/

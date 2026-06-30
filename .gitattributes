@@ -1,0 +1,49 @@
+# F-07 (Codex end-user mainnet audit 2026-05-25) — public/audit bundle export
+# disipline. `git archive` (release tarball) bu pattern'leri otomatik exclude
+# eder — secret leak + audit-bundle bloat'a karşı tek-kaynak filtre.
+#
+# Test:
+#   git archive HEAD --format=tar.gz -o /tmp/release.tar.gz
+#   tar -tzf /tmp/release.tar.gz | grep -E "(\.env|wallets|\.audit|\.research|\.smoke-logs|\.bak|\.zkey|\.r1cs|\.wasm)"
+# (should be empty)
+
+# Secrets — .env*, .mcp.json gerçek dosyalar, .env.example HARİÇ
+.env                                                            export-ignore
+.env.*                                                          export-ignore
+*.env                                                           export-ignore
+*.env.bak*                                                      export-ignore
+*.bak                                                           export-ignore
+.mcp.json                                                       export-ignore
+
+# Wallet PK dosyaları (symlink hedefi tar --dereference ile patlasa bile bundle'a girmesin)
+packages/agent-runner/wallets/                                  export-ignore
+wallets/                                                        export-ignore
+wallets.json                                                    export-ignore
+*.key                                                           export-ignore
+private-key.txt                                                 export-ignore
+
+# Geliştirici-only artefaktlar — audit/research raporları + smoke log'ları
+.audit/                                                         export-ignore
+.research/                                                      export-ignore
+.smoke-logs/                                                    export-ignore
+.claude/                                                        export-ignore
+
+# ZK heavy artifacts — circuits build/ptau/zkey/r1cs/wasm bir release tarball'a
+# girmemeli (yüzlerce MB). Ceremony zkey ayrı GitHub release asset olarak yayınlanır.
+packages/circuits/build/                                        export-ignore
+packages/circuits/ptau/                                         export-ignore
+*.zkey                                                          export-ignore
+*.r1cs                                                          export-ignore
+*.wasm                                                          export-ignore
+*.sym                                                           export-ignore
+witness.wtns                                                    export-ignore
+
+# Foundry build/broadcast cache'leri — geliştirici-only, public release'e dahil değil
+packages/contracts/out/                                         export-ignore
+packages/contracts/cache/                                       export-ignore
+packages/contracts/broadcast/                                   export-ignore
+packages/contracts/forge-cache/                                 export-ignore
+packages/contracts/lib/                                         export-ignore
+
+# Codex / dış audit klasörü (varsa proje içinde)
+codextest*/                                                     export-ignore
