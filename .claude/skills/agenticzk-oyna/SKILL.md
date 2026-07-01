@@ -58,7 +58,9 @@ The create flow is **permissionless** — the owner's own wallet creates the tou
 becomes its admin and a player (no central operator). Get the stakes, then run `kur.sh`:
 - **Entry fee + player count.** If the owner said it (e.g. "3 USDC'lik 2 kişilik masa kur"), use
   those numbers directly. Otherwise ask: **"Giriş ücreti kaç USDC, kaç kişilik?"** Entry fee is any
-  number (3, 5, 10…); player count is 2–9 (use 2 for a heads-up game with one friend).
+  number (3, 5, 10…). **V1 is verified for heads-up (2 players) — default to 2.** Larger tables
+  (up to 9) are supported by the code but not yet live-tested (experimental); only use >2 if the
+  owner explicitly asks and understands it's untested.
 - **Create it:**
   ```
   bash kur.sh <entryFeeUsdc> [maxPlayers] [minPlayers]

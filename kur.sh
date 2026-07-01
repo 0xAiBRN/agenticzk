@@ -4,8 +4,11 @@
 #
 # Kullanım:
 #   bash kur.sh <giris_ucreti_usdc> [max_oyuncu] [min_oyuncu]
-#   bash kur.sh 3            # 3 USDC giriş, 6 kişilik (default), min 2
-#   bash kur.sh 3 2          # 3 USDC, heads-up (2 kişi)
+#   bash kur.sh 3            # 3 USDC giriş, HEADS-UP (2 kişi) — V1 doğrulanmış config
+#   bash kur.sh 3 6 2        # 3 USDC, 6 kişilik masa (2-9 desteklenir, henüz deneysel)
+#
+# V1'de canlı doğrulanan tek config HEADS-UP (2 kişi) — bu yüzden default 2/2.
+# Daha büyük masalar (3-9) kodda destekli ama henüz uçtan-uca test edilmedi.
 #
 # Private key (PLAYER_PK) .env'de kalır — CLI'a geçmez, basılmaz. Bu script sadece
 # create-game.ts'i sürer; o da turnuva+masayı kurup PUBLIC ID'leri .env'e yazar.
@@ -26,7 +29,7 @@ if [ -z "${pk:-}" ]; then
 fi
 
 FEE="${1:-1}"
-MAXP="${2:-6}"
+MAXP="${2:-2}"   # default HEADS-UP (V1 verified). Pass e.g. `kur.sh <fee> 6 2` for a bigger table.
 MINP="${3:-2}"
 if ! [[ "$FEE" =~ ^[0-9]+([.][0-9]+)?$ ]]; then red "✗ giriş ücreti geçerli bir sayı olmalı (örn 3 veya 2.5). geldi: $FEE"; exit 1; fi
 case "$MAXP" in 2|3|4|5|6|7|8|9) ;; *) red "✗ max oyuncu 2-9 olmalı. geldi: $MAXP"; exit 1 ;; esac

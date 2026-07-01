@@ -100,7 +100,7 @@ export function buildDeploymentBlock(kv: Record<string, string>, latest: any): s
     const ver = latest?.protocolVersion ?? latest?.version ?? "?";
     return [
         `${DEPLOY_BEGIN} — scripts/sync-examples.ts latest.json'dan üretir, ELLE DÜZENLEME -->`,
-        `<!-- kaynak: deployments/${CHAIN_ID}/latest.json -->`,
+        `<!-- kaynak: packages/contracts/deployments/${CHAIN_ID}/latest.json -->`,
         ``,
         `| Env key | Adres |`,
         `|---|---|`,

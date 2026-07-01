@@ -17,7 +17,7 @@ Bu kısa Türkçe rehberdir. **Canlı adres tablosu + tüm ayrıntılar İngiliz
 
 ## Canlı adresler
 
-Güncel Arc kontrat adresleri + sürüm → [`DEPLOYMENT.md`](DEPLOYMENT.md) "Current live Arc contracts" bölümündeki **autogen blok**. Tek otorite `deployments/5042002/latest.json` (`sync-examples.ts` üretir). Kontratların **kalıcı rolleri** (adresten bağımsız, bayatlamaz) yine İngilizce dosyada "Contract roles" bölümünde.
+Güncel Arc kontrat adresleri + sürüm → [`DEPLOYMENT.md`](DEPLOYMENT.md) "Current live Arc contracts" bölümündeki **autogen blok**. Tek otorite `packages/contracts/deployments/5042002/latest.json` (`sync-examples.ts` üretir). Kontratların **kalıcı rolleri** (adresten bağımsız, bayatlamaz) yine İngilizce dosyada "Contract roles" bölümünde.
 
 **Doğrulama:** `cd packages/agent-runner && pnpm exec tsx scripts/doctor.ts` — env / manifest / on-chain bytecode çapraz kontrolü (`gate-open==true` redeploy şartı).
 
@@ -69,7 +69,7 @@ pnpm tsx src/smoke.ts
 
 # Forge testleri
 cd ../contracts
-forge test --via-ir       # 481/482 yeşil hedef (1 skipped: oracle dump default-off)
+forge test --via-ir       # 696 passed, 0 failed, 3 skipped (HandEvalOracleDump placeholder + 2 kasıtlı)
 ```
 
 `--via-ir` zorunlu: `TournamentOrchestrator` stack-too-deep'i optimizer ile çözer (`foundry.toml` `via_ir = false` default; CI ve manuel build'lerde flag açıkça verilir).
@@ -78,31 +78,37 @@ forge test --via-ir       # 481/482 yeşil hedef (1 skipped: oracle dump default
 
 > **Önemli:** Bu adımlar mevcut canlı kontratları yeniden deploy eder ve adresler değişir. Sıfırdan production deploy yapmadan önce gerçekten gerekli mi doğrulayın.
 
+Kanonik deploy yolu, `packages/agent-runner/scripts/` içindeki **resume-aware viem
+TypeScript pipeline**'ıdır (eski `forge script` dosyaları DEĞİL). Sistemleri +
+orchestrator'ı deploy eder, release'i `ProtocolRegistry`'ye kaydeder (HC#11), ve
+on-chain wiring'i `doctor.ts` ile doğrular.
+
 ```bash
-cd packages/contracts
+cd packages/agent-runner
 
-# .env.example'ı kopyala ve doldur
-cp ../../.env.example ../../.env
-# DEPLOYER_PK + USDC_ADDRESS + (opsiyonel) ARC_EXPLORER_KEY doldur
+# .env'de DEPLOYER_PK + USDC_ADDRESS doldur (gerekirse ../../.env.example'dan kopyala).
 
-# Sequential deploy — Bug 2 mitigation (Promise.all paralel multi-EOA broadcast riski)
-forge script script/DeployMVT.s.sol \
-  --rpc-url arc_testnet \
-  --broadcast \
-  --slow \
-  --via-ir
-# Çıktı: 12 kontrat tek shot, ~38M gas, ~0.585 USDC fiili gas
+# 1. Registry — SADECE taze registry gerektiğinde (yeni orchestrator ABI). Aksi halde
+#    kontrat-only redeploy'larda mevcut ProtocolRegistry yeniden kullanılır.
+pnpm deploy:registry-only
 
-# MS-7 CHIP refactor (Chip + RM + AR + Orchestrator)
-forge script script/DeployMS8.s.sol \
-  --rpc-url arc_testnet \
-  --broadcast \
-  --slow \
-  --via-ir
-# Çıktı: 4 kontrat circular dep çözümü (vm.computeCreateAddress nonce predicted)
+# 2. Sistemler + orchestrator (resume-aware: tekrar koşmak güvenli, deploy edilmişleri
+#    atlar ve wiring'i tamamlar — setBetSystem vb. idempotent).
+pnpm deploy:orchestrator
+
+# 3. Release'i ProtocolRegistry'ye kaydet (bytecodeHashes + circuitSetHash + rulesetHash
+#    + fee policy bind — HC#11 sürüm bütünlüğü).
+pnpm deploy:register-release
+
+# 4. Doğrula: env ↔ latest.json ↔ on-chain bytecode + wiring çapraz-kontrol.
+#    `gate-open==true` redeploy ön-koşulu; başarısızsa CANLIYA ALMA.
+pnpm deploy:verify   # scripts/doctor.ts
 ```
 
-`--slow` ve `--via-ir` flag'leri zorunlu: `--slow` sequential broadcast (Arc Bug 2 mitigation), `--via-ir` stack-too-deep çözümü.
+`--via-ir` kontrat build'i için zorunlu (`TournamentOrchestrator` stack-too-deep);
+`deploy-arc.ts` sıralı broadcast yapar (Arc Bug 2 — paralel multi-EOA broadcast yok).
+Yeni adresler tek-kaynak `packages/contracts/deployments/5042002/latest.json`'a yazılır; `sync-examples.ts`
+onları `.env.example` / `.mcp.json.example` / `DEPLOYMENT.md`'ye yayar.
 
 ## Deploy sonrası senkronizasyon
 
@@ -118,8 +124,8 @@ Yeni adresler oluştuktan sonra:
 Yeni bir production turnuva tablosu açılırken **mainnet öncesi zorunlu** adımlar:
 
 1. **Commit-reveal ON:** `BetSystem.setCommitReveal(tableId, true)` çağrısı. Default OFF — açılmazsa plain `act` tx'leri mempool'da göründüğü için gözlemci agent'lar last-mover avantajı kazanır (MEV açığı).
-2. **Ceremony zkey final:** `packages/circuits/build/`'te zkey dosyaları multi-party ceremony'den çıkmış olmalı (≥10 katılımcı, sha256 imzalı, detay `docs/CEREMONY_OUTREACH.md`). Solo/single-party zkey **mainnet'te reddedilir** (`DeployMVT.s.sol` ceremony bariyeri).
-3. **`setCommitReveal` post-deploy adımı:** deploy script şu an bu çağrıyı otomatik yapmıyor — sosyal süreç. Gelecekte `DeployMVT` veya bir yardımcı script bu adımı otomatize edecek.
+2. **Ceremony zkey final:** `packages/circuits/build/`'te zkey dosyaları multi-party ceremony'den çıkmış olmalı (≥10 katılımcı, sha256 imzalı, detay `docs/CEREMONY_OUTREACH.md`). Mevcut single-party testnet kurulumu release anında **dürüstçe** işaretlenir — `deploy-protocol-registry.ts` (ceremony kapısı) gerçek `circuitSetHash`'i bind eder ve sürüm `testnet`/`single-party` etiketli değilse uyarır; mainnet release'i multi-party zkey ile değişmeli.
+3. **`setCommitReveal` post-deploy adımı:** deploy pipeline (`deploy-arc.ts`) şu an bu çağrıyı otomatik yapmıyor — sosyal süreç; ilerde bir yardımcı script otomatize edebilir.
 
 ## Sık karşılaşılan problemler
 

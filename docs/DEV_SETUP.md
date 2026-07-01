@@ -52,9 +52,12 @@ pnpm build && pnpm dev
 # Local Anvil
 anvil --port 8545
 
-# Arc deploy (sequential — Bug 2 mitigation)
-pnpm deploy:arc:mvt        # DeployMVT (engine contracts)
-pnpm deploy:arc:mainnet    # DeployMS8 (orchestrator finalize-rake 1% house + 1% organizer, USDC-only, analyzer passive)
+# Arc deploy — resume-aware viem TS pipeline (from packages/agent-runner; NOT the old forge scripts)
+cd packages/agent-runner
+pnpm deploy:registry-only     # only for a fresh ProtocolRegistry (new orchestrator ABI)
+pnpm deploy:orchestrator      # systems + orchestrator (deploy-arc.ts, sequential, resume-safe)
+pnpm deploy:register-release  # bind release into ProtocolRegistry (HC#11: bytecode + circuit + ruleset hashes)
+pnpm deploy:verify            # doctor.ts — env ↔ latest.json ↔ on-chain (gate-open==true precondition)
 ```
 
 > Forge `--via-ir` is required (TournamentOrchestrator stack-too-deep). Set in the Foundry config.

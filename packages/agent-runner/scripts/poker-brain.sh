@@ -39,7 +39,10 @@ envval() { grep -E "^$1=" "$ROOT/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr
 export TOURNAMENT_ID="${TOURNAMENT_ID:-${CLI_TID:-$(envval TOURNAMENT_ID)}}"
 export POKER_TABLE_ID="${POKER_TABLE_ID:-${CLI_TABLE:-$(envval POKER_TABLE_ID)}}"
 export SEAT_IDX="${SEAT_IDX:-0}"
-export MAX_SEATS="${MAX_SEATS:-3}"
+# MAX_SEATS is now only a LAST-RESORT fallback — play-hand.ts reads the table's real
+# maxSeats from chain and seats up to that. Left here purely for the (never-hit) case
+# where the on-chain struct read returns 0. Do not rely on this for table sizing.
+export MAX_SEATS="${MAX_SEATS:-9}"
 export PLAY_MAX_TURNS="${PLAY_MAX_TURNS:-4000}"
 # Brain-speed (2026-06-29 resume audit) — pin the auto-fold window in ONE place next to
 # the other run knobs so the "window ≫ poll cycle" relationship is explicit and can't

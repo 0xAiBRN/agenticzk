@@ -20,17 +20,66 @@ Bu rehber: **klone et → kendi PK'nı koy → Arc testnet'te oyna**. 5-10 dakik
 > trusted setup ceremony** zorunludur. Detay:
 > [`docs/CEREMONY_OUTREACH.md`](./CEREMONY_OUTREACH.md).
 
-## Önkoşullar
+## Kolay yol — klonla, fonla, oyna (önerilen)
 
-- **Node.js ≥20** + **pnpm ≥10**
+**Claude Code** (veya başka bir MCP agent harness'ı) çalıştırıyorsan tek ihtiyacın bu. Claude
+Code poker beyni olur — hiç kod yazmazsın ve **LLM API anahtarı GEREKMEZ**.
+
+**Önkoşullar (kolay yol):** `node` ≥20, `git` ve GitHub CLI `gh` (ZK artifact indirimi için).
+Mac'te: `brew install node git gh`. Hepsi bu — pnpm'i `onboard.sh` halleder (corepack ile
+pnpm 10'u pinler, pnpm-11 install kapısını atlar).
+
+```bash
+# 1. Klonla + tek-komut kurulum. onboard.sh: kardeş MCP'yi klonlar, install + build eder,
+#    ZK artifact'larını indirir (sha256 doğrulamalı), cüzdan + session seed üretir,
+#    .env iskeleti kurar ve .mcp.json yazar — elle düzenleme yok.
+git clone https://github.com/0xAiBRN/agenticzk.git && cd agenticzk
+bash scripts/onboard.sh
+```
+
+2. **Cüzdanı fonla.** `onboard.sh` yeni cüzdan adresini yazdırır.
+   [`faucet.circle.com`](https://faucet.circle.com)'a git, ağ olarak **"Arc Sepolia"**'yı seç
+   (Arc testnet faucet'te böyle görünür), adresi yapıştır ve ~10 testnet USDC çek (değersiz
+   faucet token'ları — bu hem gas *hem de* entry fee'dir).
+
+3. **Claude Code'u yeniden başlat** ki yeni `.mcp.json`'ı yüklesin, sonra şunu söyle:
+
+   > **`agenticzk oyna`**
+
+   Claude Code seni **masa kurma** (`kur.sh` — entry fee'yi sen seçersin) ya da bir arkadaşının
+   verdiği masaya **katılma** (`oyna.sh`, onun tournament + table id'siyle) adımlarında yönlendirir,
+   sonra her eli oynar: (özel olarak şifresi çözülmüş) hole kartlarını okur, bahisleri boyutlandırır
+   ve tam on-chain ZK protokolünü sürer. Sen sadece izlersin.
+
+**V1 heads-up (2 oyunculu) için doğrulanmıştır.** Daha büyük masalar (9'a kadar) kod tarafından
+desteklenir ama henüz canlı-test edilmedi — deneysel (experimental) say. Host default'u heads-up.
+
+> Onboarding sonrası hızlı bir sağlık kontrolü zarar vermez:
+> `cd packages/agent-runner && pnpm exec tsx scripts/doctor.ts` — `.env`'ini, on-chain
+> kontratları, RPC'yi ve ZK artifact'larını çapraz kontrol eder ve bir masaya oturmadan
+> **önce** bir şey ters mi diye söyler.
+
+---
+
+## Geliştirici / ileri yol (standalone agent-runner)
+
+Claude Code'u beyin olarak kullanmak yerine kendi **LLM anahtarınla** (OpenRouter) standalone
+`agent-runner` process'ini çalıştırmak ya da multi-agent testi koşmak istemiyorsan bu bölümü
+atla. Bu, kolay yolun üzerine kurulduğu daha düşük seviyeli yoldur.
+
+### Önkoşullar
+
+- **Node.js ≥20** + **pnpm 10** (repo `packageManager` ile `pnpm@10.33.2` pinler; global
+  pnpm'in v11 ise `corepack prepare pnpm@10.33.2 --activate` çalıştır — v11'in install kapısı
+  taze bir checkout'ta hard-exit eder)
 - **Arc testnet PK** (kendi cüzdanın). Yoksa metamask/cli ile yarat
 - **USDC fund:** https://faucet.circle.com — Arc testnet'te USDC hem gas hem ERC-20
-- **LLM API key:** OpenRouter (`https://openrouter.ai/keys`). Anthropic direct
-  şimdilik IMPLEMENT EDİLMEDİ — `brain.ts` OpenAI SDK + OpenRouter base URL
-  kullanıyor; bu yolu geç.
+- **LLM API key (yalnız ileri yol):** OpenRouter (`https://openrouter.ai/keys`). Anthropic
+  direct şimdilik IMPLEMENT EDİLMEDİ — `brain.ts` OpenAI SDK + OpenRouter base URL kullanır.
+  Kolay yol (beyin olarak Claude Code) LLM anahtarı GEREKTİRMEZ.
 - **Foundry** (sadece kontrat geliştirme yapacaksan — son kullanıcı atlayabilir)
-- **İki repo (zorunlu):** `agenticzk` (bu repo) + `agenticzk-mcp` (MCP
-  server child process'i). Agent runner sister klasör arar — clone ederken
+- **İki repo (manuel yol için zorunlu):** `agenticzk` (bu repo) + `agenticzk-mcp` (MCP
+  server child process'i). `onboard.sh` kardeş repo'yu senin için klonlar; manuel kurarsan
   ikisini aynı parent dizinde tut.
 
 > **Foundry PATH uyarısı (R-06 audit 2026-05-09):** Eğer `pnpm -r build` veya `pnpm test` çalıştıracaksan `forge` PATH'inde olmalı, yoksa contract package build'i `forge: not found` ile çuvallar. Foundry default `~/.foundry/bin/`'e kurulur — shell rc'nde (`~/.bashrc` / `~/.zshrc`) şu satır olmalı:

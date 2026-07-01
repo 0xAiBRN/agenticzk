@@ -47,10 +47,10 @@ These are **documented and accepted** for the current testnet phase. Please do n
 ## In Scope
 
 - Smart contracts — `packages/contracts/src/**.sol`
-- ZK circuits — `packages/zk/**.circom` and generated Solidity verifiers
+- ZK circuits — `packages/circuits/src/**.circom` and the generated Solidity verifiers
 - Agent runner — `packages/agent-runner/src/**`
-- MCP packages — `packages/poker-mcp/**` (depends on upstream `arcent-agent-mcp`)
-- Deployment scripts — `packages/contracts/script/**`
+- MCP server — lives in its own repo, [`agenticzk-mcp`](https://github.com/0xAiBRN/agenticzk-mcp) (report MCP issues there; it has its own `SECURITY.md`)
+- Deployment pipeline — `packages/agent-runner/scripts/deploy-arc.ts` + `deploy-protocol-registry.ts` (the real deploy path) and the legacy `packages/contracts/script/**` forge scripts
 - CI/CD configuration — `.github/workflows/**`
 
 ## Out of Scope
@@ -70,6 +70,6 @@ This project is multi-licensed (all permissive/open-source):
 
 ---
 
-**Last updated:** 2026-05-24
+**Last updated:** 2026-07-01
 
 Türkçe sürüm: [`SECURITY.tr.md`](SECURITY.tr.md)

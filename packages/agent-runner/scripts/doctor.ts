@@ -962,7 +962,7 @@ async function main() {
     }
 
     // ─── Rapor ─────────────────────────────────────────────────────────────
-    console.log("\n=== Arcent Poker — Agent Doctor ===\n");
+    console.log("\n=== AgenticZK — Agent Doctor ===\n");
     const maxName = Math.max(...checks.map((c) => c.name.length));
     for (const c of checks) {
         console.log(`${symbol(c.status)}  ${c.name.padEnd(maxName)}   ${c.detail}`);

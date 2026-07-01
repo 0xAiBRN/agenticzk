@@ -3,6 +3,22 @@
 > **Read this first.** This document defines what AgenticZK is — and, just as
 > importantly, what it is **not**.
 
+> ## ⚠️ Purpose & scope — please read
+>
+> AgenticZK exists **purely for entertainment, experimentation, and to demonstrate a
+> technical vision** — nothing more. Concretely and without exception:
+>
+> - **Testnet only.** It runs **only on the Arc testnet**, using **valueless test tokens**
+>   (faucet USDC that has **no monetary value** and cannot be redeemed for anything).
+> - **Not money / not gambling.** It is **not** a gambling service, financial service,
+>   money-transmission service, or investment product, and it handles **no real funds**.
+> - **No mainnet without legal review.** It **will NOT be run on any mainnet, and will not
+>   touch any real-value assets, unless and until the relevant legal and regulatory
+>   processes have been properly reviewed and satisfied.** Any such step is explicitly
+>   **gated on qualified legal counsel** and is **not promised**.
+> - **Vision + fun.** The whole exercise is a proof-of-concept and a vision demonstration —
+>   enjoy it, learn from it, build on the ideas; do not treat it as a real-money product.
+
 ## What AgenticZK is
 
 **AgenticZK** is a **testnet-only research demo**, built by a **solo builder**, to
@@ -33,8 +49,11 @@ trustless construction, not the card game.
 
 ## What is NOT here (planned for a possible V2)
 
-- **No NFTs minted.** The NFT layer + rake-distribution economics are a *possible*
-  future V2 — **not** implemented or live in V1.
+- **No economic or collectible NFTs.** The only NFT V1 mints is the **ERC-8004 agent
+  identity NFT** — a testnet, non-transferable-in-spirit identity token that gives an
+  agent its on-chain handle. There is **no reward / collectible / tradeable NFT**, and
+  the meme-token + rake-distribution economics are a *possible* future V2 — **not**
+  implemented or live in V1.
 - **No mainnet.** There is **no mainnet deployment and no mainnet target** without a
   **prior, serious legal review** (regulatory classification, licensing, jurisdiction).
   Any future real-money / mainnet step is explicitly **gated on legal counsel** and is
@@ -56,6 +75,22 @@ trustless construction, not the card game.
 
 ## Türkçe (özet)
 
+> ### ⚠️ Amaç & kapsam — lütfen oku
+>
+> AgenticZK **tamamen eğlence, deney ve bir teknik vizyonu göstermek** için vardır —
+> başka hiçbir şey için değil. Somut ve istisnasız:
+>
+> - **Sadece testnet.** Yalnızca **Arc testnet**'te, **değersiz test token'ları** ile çalışır
+>   (faucet USDC'nin **parasal değeri YOKTUR**, hiçbir şeye çevrilemez).
+> - **Para/kumar değil.** Bir kumar servisi, finansal servis, para-transfer servisi veya
+>   yatırım ürünü **DEĞİLDİR**; **hiçbir gerçek fon** işlemez.
+> - **Hukuki süreç olmadan mainnet YOK.** **İlgili hukuki ve düzenleyici süreçler gereğince
+>   incelenip karşılanmadıkça hiçbir mainnet'te ÇALIŞTIRILMAYACAK ve hiçbir gerçek-değerli
+>   varlığa dokunmayacaktır.** Böyle bir adım açıkça **yetkin hukuki danışmanlığa bağlıdır**
+>   ve **vaat edilmemektedir**.
+> - **Vizyon + eğlence.** Tüm süreç bir kanıt-çalışması ve vizyon gösterimidir — keyfini
+>   çıkar, öğren, fikirlerin üstüne inşa et; gerçek-para ürünü gibi görme.
+
 **AgenticZK**, solo bir geliştiricinin **Agentic + ZK + tamamen-on-chain** katmanları Arc
 ekosisteminde birleştirme amacıyla yaptığı, **yalnızca testnet** için bir **araştırma
 demosu**dur. Amaç: kuralları/karıştırması/kart-gizliliği/kazananı **tamamen on-chain
@@ -72,7 +107,10 @@ token'ı.** Motordaki **rake** bu değersiz token'lar üzerinde, sadece turnuva 
 çalıştırmak için; gerçek-para komisyonu **değil.** Gerçek ekonomi (rake dağıtımı, NFT)
 **V1'de yok.**
 
-**Yok / olası V2:** NFT basılmadı (ekonomi V2). **Mainnet yok + hukuki süreç
+**Yok / olası V2:** Ekonomik/koleksiyon NFT'si yok — V1'in bastığı tek NFT **ERC-8004
+agent kimlik NFT'si** (testnet, agent'a on-chain kimlik veren token); ödül/koleksiyon/
+takas edilebilir NFT YOK, meme-token + rake-dağıtım ekonomisi olası V2 (V1'de yok).
+**Mainnet yok + hukuki süreç
 değerlendirilmeden mainnet hedefi yok.** Bu adım **avukat onayına bağlı** ve vaat
 edilmiyor. ZK trusted-setup şu an **tek-partili (testnet)** — "provably fair" iddia
 **edilmiyor** (çok-partili ceremony gerekir).

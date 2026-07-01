@@ -655,7 +655,13 @@ async function main() {
             log("waiting to join — a deck is already sealed (roster snapshot taken); will join after the next reset");
             await sleep(POLL_MS); continue;
           }
-          const free = pickFreeSeat(seats, seatPref, Number(opt("MAX_SEATS", "3")));
+          // Seat cap = the table's ON-CHAIN maxSeats (read into tableStruct above), NOT a
+          // hardcoded env default. The old `MAX_SEATS:-3` fallback silently capped seating at
+          // 3, so the 4th+ player on a 4-9 seat table got `undefined` → "no free seat" forever.
+          // On-chain maxSeats is the single source of truth; the env is only a last-resort
+          // fallback if the struct read ever returns 0. Heads-up (maxSeats=2) is unaffected.
+          const seatCap = Number(tableStruct.maxSeats) || Number(opt("MAX_SEATS", "9"));
+          const free = pickFreeSeat(seats, seatPref, seatCap);
           if (free === undefined) { log("no free seat — waiting"); await sleep(POLL_MS); continue; }
           const r: any = await mcp.call("poker_join_table", {
             player: me, tableId, seatIdx: free, agentId, buyInChips,

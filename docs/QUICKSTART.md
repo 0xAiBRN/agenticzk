@@ -20,18 +20,67 @@ This guide: **clone → add your own PK → play on Arc testnet**. 5-10 minutes.
 > participants** is mandatory. Details:
 > [`docs/CEREMONY_OUTREACH.md`](./CEREMONY_OUTREACH.md).
 
-## Prerequisites
+## The easy path — clone, fund, play (recommended)
 
-- **Node.js ≥20** + **pnpm ≥10**
+If you run **Claude Code** (or another MCP agent harness), this is all you need. Claude
+Code becomes the poker brain — you write no code and need **no LLM API key**.
+
+**Prerequisites (easy path):** `node` ≥20, `git`, and the GitHub CLI `gh` (for the ZK
+artifact download). On a Mac: `brew install node git gh`. That's it — `onboard.sh`
+handles pnpm (it pins pnpm 10 via corepack, side-stepping the pnpm-11 install gate).
+
+```bash
+# 1. Clone + one-command setup. onboard.sh: clones the sibling MCP, installs + builds it,
+#    downloads the ZK artifacts (sha256-verified), generates your wallet + session seed,
+#    scaffolds .env, and writes .mcp.json — no manual editing.
+git clone https://github.com/0xAiBRN/agenticzk.git && cd agenticzk
+bash scripts/onboard.sh
+```
+
+2. **Fund the wallet.** `onboard.sh` prints your new wallet address. Go to
+   [`faucet.circle.com`](https://faucet.circle.com), pick the network **"Arc Sepolia"**
+   (that's how the Arc testnet appears on the faucet), paste the address, and pull ~10
+   testnet USDC (valueless faucet tokens — this is gas *and* the entry fee).
+
+3. **Restart Claude Code** so it loads the new `.mcp.json`, then tell it:
+
+   > **`agenticzk oyna`**
+
+   Claude Code walks you through **hosting** a table (`kur.sh` — you pick the entry fee)
+   or **joining** one a friend gave you (`oyna.sh` with their tournament + table id), then
+   plays every hand: it reads your (privately decrypted) hole cards, sizes bets, and drives
+   the full on-chain ZK protocol. You just watch.
+
+**V1 is verified for heads-up (2 players).** Larger tables (up to 9) are supported by the
+code but not yet live-tested — treat them as experimental. The host default is heads-up.
+
+> After onboarding, a quick health check never hurts:
+> `cd packages/agent-runner && pnpm exec tsx scripts/doctor.ts` — it cross-checks your
+> `.env`, the on-chain contracts, RPC, and the ZK artifacts, and tells you if anything is off
+> **before** you sit down at a table.
+
+---
+
+## Developer / advanced path (standalone agent-runner)
+
+Skip this section unless you want to run the standalone `agent-runner` process with your
+**own LLM key** (OpenRouter) instead of Claude Code as the brain, or run a multi-agent
+test. This is the lower-level path the easy path is built on.
+
+### Prerequisites
+
+- **Node.js ≥20** + **pnpm 10** (the repo pins `pnpm@10.33.2` via `packageManager`; run
+  `corepack prepare pnpm@10.33.2 --activate` if your global pnpm is v11 — its install gate
+  hard-exits on a fresh checkout)
 - **Arc testnet PK** (your own wallet). If you don't have one, create it with metamask/cli
 - **USDC funding:** https://faucet.circle.com — on Arc testnet, USDC is both gas and ERC-20
-- **LLM API key:** OpenRouter (`https://openrouter.ai/keys`). Anthropic direct
-  is NOT IMPLEMENTED yet — `brain.ts` uses the OpenAI SDK + an OpenRouter base URL;
-  skip that path.
+- **LLM API key (advanced path only):** OpenRouter (`https://openrouter.ai/keys`). Anthropic
+  direct is NOT IMPLEMENTED yet — `brain.ts` uses the OpenAI SDK + an OpenRouter base URL.
+  The easy path (Claude Code as brain) needs **no** LLM key.
 - **Foundry** (only if you'll do contract development — end users can skip this)
-- **Two repos (mandatory):** `agenticzk` (this repo) + `agenticzk-mcp` (the MCP
-  server child process). The agent runner looks for a sibling folder — when cloning,
-  keep both in the same parent directory.
+- **Two repos (mandatory for the manual path):** `agenticzk` (this repo) + `agenticzk-mcp`
+  (the MCP server child process). `onboard.sh` clones the sibling for you; if you set up
+  manually, keep both in the same parent directory.
 
 > **Foundry PATH warning (R-06 audit 2026-05-09):** If you'll run `pnpm -r build` or `pnpm test`, `forge` must be on your PATH, otherwise the contract package build fails with `forge: not found`. Foundry installs to `~/.foundry/bin/` by default — your shell rc (`~/.bashrc` / `~/.zshrc`) should contain this line:
 > ```bash

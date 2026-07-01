@@ -16,8 +16,8 @@
 #   3. downloads + sha256-verifies the ~349MB ZK proving artifacts (gh release)
 #   4. generates YOUR wallet + ZK session seed (private key NEVER leaves this machine)
 #   5. scaffolds packages/agent-runner/.env with your keys + the right defaults
-#   6. prints your public ADDRESS — give it to the tournament operator to get funded
-#      + the TOURNAMENT_ID / POKER_TABLE_ID to paste in, then `pnpm play`.
+#   6. prints your public ADDRESS — fund it at the faucet, then in Claude Code just
+#      type `agenticzk oyna` (Claude hosts/joins a table and plays every hand for you).
 set -euo pipefail
 
 ZK_TAG="zk-artifacts-v0.6.5"
@@ -33,10 +33,17 @@ die(){ printf "\n\033[31m✗ %s\033[0m\n" "$*" >&2; exit 1; }
 say "═══ AgenticZK onboard — $(uname -s) ═══"
 
 # ── 0. prerequisites ────────────────────────────────────────────────────────
-for t in node pnpm git tar openssl; do
-  command -v "$t" >/dev/null 2>&1 || die "'$t' bulunamadı. Önce kur:  brew install node git  &&  corepack enable && corepack prepare pnpm@10.33.2 --activate"
+for t in node git tar openssl; do
+  command -v "$t" >/dev/null 2>&1 || die "'$t' bulunamadı. Önce kur:  brew install node git"
 done
 node -e 'process.exit(parseInt(process.versions.node,10)>=20?0:1)' || die "node >= 20 gerekli (şu an $(node -v))."
+# pnpm: onboard PINS it via corepack itself (corepack ships with node >= 20) so the user
+# doesn't have to pre-install it — this is what the Quickstart's "onboard handles pnpm" means.
+if ! command -v pnpm >/dev/null 2>&1; then
+  corepack enable pnpm >/dev/null 2>&1 || true
+  corepack prepare pnpm@10.33.2 --activate >/dev/null 2>&1 || true
+fi
+command -v pnpm >/dev/null 2>&1 || die "pnpm etkinleştirilemedi. Elle:  corepack enable && corepack prepare pnpm@10.33.2 --activate"
 # gh + auth: yalnızca repo PRIVATE iken (clone + ZK indirme için) gerekli. Repo
 # PUBLIC olunca gerekmez (clone girişsiz, ZK fetch:zk ile girişsiz). Soft check.
 if ! command -v gh >/dev/null 2>&1 || ! gh auth status >/dev/null 2>&1; then
@@ -133,8 +140,11 @@ if(/^0x[0-9a-fA-F]{64}$/.test(pk) && !/^0x0+$/.test(pk)){ addr=privateKeyToAccou
 else { pk=generatePrivateKey(); addr=privateKeyToAccount(pk).address; set("PLAYER_PK",pk); }
 {const s=get("PLAYER_SESSION_SEED"); if(!/^0x[0-9a-fA-F]{64}$/.test(s) || /^0x0+$/.test(s)) set("PLAYER_SESSION_SEED","0x"+crypto.randomBytes(32).toString("hex"));}
 set("ZK_ARTIFACTS_DIR",zk);
-// reliable keyless RPC for a single agent
-set("ARC_RPC_URL",rpc); set("ARC_READ_RPC_URL",rpc); set("ARC_TX_RPC_URL",rpc);
+// Reliable keyless RPC for a single agent. Only replace an EMPTY or known-dead default
+// (the .env.example blockdaemon endpoint is offline) — never clobber a user`s own custom
+// RPC on a re-run (a returning user who set a paid endpoint keeps it).
+const setRpc=(k,v)=>{const cur=get(k); if(!cur || /blockdaemon/i.test(cur)) set(k,v);};
+setRpc("ARC_RPC_URL",rpc); setRpc("ARC_READ_RPC_URL",rpc); setRpc("ARC_TX_RPC_URL",rpc);
 fs.writeFileSync(envf,txt);
 process.stdout.write(addr);
 ' "$ENVF" "$BUILD" "$DRPC" )"
@@ -206,6 +216,11 @@ cat <<EOF
        — sonra senin yerine her eli oynar (kartları okur, bahsi o verir). Kurduğun/
        katıldığın oyunda otomatik kaydolur + masaya oturursun (AGENT_ID gerekmez,
        kendi mint eder).
+
+  🩺 İSTEĞE BAĞLI sağlık kontrolü (fonladıktan sonra, oturmadan önce):
+       cd packages/agent-runner && pnpm exec tsx scripts/doctor.ts
+     → .env ↔ on-chain kontratlar ↔ RPC ↔ ZK artefaktları çapraz-kontrol; bir sorun
+       varsa oyun ortasında değil, ŞİMDİ görürsün.
 
   ⚠ Claude Code ZATEN AÇIKSA: onboard MCP'yi güncelledi → Claude Code'u KAPAT/AÇ
     (yeniden başlat) ki yeni .mcp.json'u yüklesin. Aksi halde discover/balance gibi

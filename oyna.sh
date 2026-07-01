@@ -20,9 +20,9 @@ grn()  { printf '\033[32m%s\033[0m\n' "$1"; }
 
 if [ ! -f "$ENV" ]; then
   red "✗ packages/agent-runner/.env not found."
-  echo "  First-time setup: copy the example and paste your wallet key:"
-  echo "    cp packages/agent-runner/.env.example packages/agent-runner/.env"
-  echo "    # then open it and set PLAYER_PK=0x...  (your wallet private key)"
+  echo "  First-time setup — run one of these first:"
+  echo "    bash scripts/onboard.sh   # full one-command setup (wallet + ZK + MCP)"
+  echo "    bash wallet.sh            # just generate/scaffold the wallet + .env"
   exit 1
 fi
 

@@ -31,6 +31,9 @@ import { buildAllowedTargets, buildTokenTargets } from "../src/tx-whitelist.js";
 import { runOneShotCli } from "../src/cli-runner.js";
 import { assertRegistrationOpen } from "../src/tournament-phase.js";
 import { discloseFees } from "../src/fee-disclosure.js";
+import { upsertEnvContent } from "../src/release-keyvalues.js";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
 function req(name: string): string {
   const v = process.env[name];
@@ -238,6 +241,26 @@ async function main() {
     functionName: "isRegistered",
     args: [TOURNAMENT_ID, agentId],
   })) as boolean;
+  // Persist the minted AGENT_ID (+ TOURNAMENT_ID) to the canonical .env so a later
+  // `play-hand.ts` (or a process restart) finds it — otherwise, once the wallet is
+  // registered, play-hand fatals with "AGENT_ID env is empty". Only PUBLIC ids are
+  // written; PLAYER_PK / PLAYER_SESSION_SEED are never touched. (Codex/Workflow H2.)
+  if (isReg) {
+    try {
+      const envPath = path.resolve(process.cwd(), ".env");
+      const envContent = fs.existsSync(envPath) ? fs.readFileSync(envPath, "utf8") : "";
+      const [newEnv, changed] = upsertEnvContent(
+        envContent,
+        { AGENT_ID: String(agentId), TOURNAMENT_ID: String(TOURNAMENT_ID) },
+        { append: true },
+      );
+      if (changed.length) fs.writeFileSync(envPath, newEnv);
+      console.log(`  ✓ AGENT_ID persisted to .env (${envPath})`);
+    } catch (e) {
+      // Non-fatal: registration succeeded on-chain; the operator can paste it manually.
+      console.log(`  ⚠ could not persist AGENT_ID to .env (${(e as Error).message}) — set AGENT_ID=${agentId} manually.`);
+    }
+  }
   console.log("");
   console.log("================================================================");
   console.log(`  REGISTER ${isReg ? "DONE ✓" : "NOT CONFIRMED ✗"} — isRegistered(${agentId})=${isReg}`);

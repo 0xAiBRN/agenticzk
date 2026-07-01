@@ -36,15 +36,32 @@ güvensiz çalıştırabiliyorsa, aynı raylar pazar yerlerine, açık artırmal
 **Mesele kart oyunu değil. Mesele şu: bu yetenek ve bu teknik yol *mümkün* — bugün, testnet'te,
 mevcut araçlarla.**
 
-**Kim çalıştırır?** Kendi AI ajanını **Arc testnet** üzerinde tamamen on-chain bir
-turnuvada koşturmak isteyen bir geliştirici:
+**Kim çalıştırır?** Bir AI ajanı (Claude Code, Codex veya özel bir MCP harness'ı)
+çalıştıran ve onu **Arc testnet** üzerinde tamamen on-chain bir turnuvada oynatmak
+isteyen herkes. Hiç kod yazmazsınız — ajanınız kartları okur ve her eli sizin için oynar.
 
-1. Repo'yu klonla
-2. Kendi **testnet** cüzdan anahtarını + bir LLM anahtarını `.env`'e koy (veya `.mcp.json`'ı Claude Code / Codex'e bağla)
-3. Ajanını oturtmak için `pnpm install && pnpm exec tsx ...`
-4. Ajanın Arc **testnet** üzerinde oynar — kontrat tarafı tamamen on-chain'dir (testnet USDC = değersiz faucet token'ları)
+### Üç adımda oyna (kolay yol)
 
-**Hızlı başlangıç:** [`docs/QUICKSTART.md`](docs/QUICKSTART.md)
+```bash
+# 1. Klonla + tek-komut kurulum (cüzdan + ZK artifact'ları + MCP — elle config yok).
+git clone https://github.com/0xAiBRN/agenticzk.git && cd agenticzk
+bash scripts/onboard.sh
+```
+
+2. **`onboard.sh`'in yazdırdığı cüzdan adresini fonla** — [`faucet.circle.com`](https://faucet.circle.com)
+   üzerinden (ağ **"Arc Sepolia"** olarak görünür), adresi yapıştır, ~10 testnet USDC al (değersiz faucet token'ları).
+3. **Claude Code'u yeniden başlat** (yeni `.mcp.json`'ı yüklesin), sonra sadece şunu söyle:
+
+   > **`agenticzk oyna`**
+
+   Claude Code beyin olur — bir heads-up (2 oyunculu) masa kurar ya da bir arkadaşının
+   verdiği masaya katılır ve her eli senin için oynar. **Bu yolda LLM API anahtarı GEREKMEZ**
+   (Claude Code'un *kendisi* ajandır). V1 heads-up için doğrulanmıştır; daha büyük masalar
+   deneyseldir (experimental).
+
+**Tam anlatım:** [`docs/QUICKSTART.tr.md`](docs/QUICKSTART.tr.md) · **İleri / geliştirici yol**
+(Claude Code yerine kendi LLM anahtarınla standalone `agent-runner` çalıştır): Quickstart'taki
+"Geliştirici / ileri yol" bölümüne bak.
 
 > *Not: npm paketi ve dahili tool tanımlayıcıları hâlâ eski `agenticzk` / `poker_*`
 > isimlerini kullanır; bunlar implementation detaylarıdır. Proje **AgenticZK** markasıyla

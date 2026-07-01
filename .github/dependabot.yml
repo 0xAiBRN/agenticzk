@@ -1,0 +1,39 @@
+# Dependabot — automated dependency-update PRs for AgenticZK.
+# Testnet-only project; updates are advisory and reviewed before merge.
+# Required by CI ("Required OSS files present" gate) and referenced from SECURITY.md.
+version: 2
+updates:
+  # JS/TS workspace (pnpm monorepo — root manifest covers all packages).
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - "dependencies"
+
+  # GitHub Actions used by the CI workflow.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - "dependencies"
+      - "ci"
+
+  # Solidity dependencies vendored as git submodules (forge-std under packages/contracts/lib).
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(contracts-deps)"
+    labels:
+      - "dependencies"
+      - "contracts"

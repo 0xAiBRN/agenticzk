@@ -47,10 +47,10 @@ Mevcut testnet aşaması için **belgelenmiş ve kabul edilmiş** durumlar. Lüt
 ## Kapsam İçi
 
 - Smart contract'lar — `packages/contracts/src/**.sol`
-- ZK devreleri — `packages/zk/**.circom` ve üretilen Solidity verifier'lar
+- ZK devreleri — `packages/circuits/src/**.circom` ve üretilen Solidity verifier'lar
 - Agent runner — `packages/agent-runner/src/**`
-- MCP paketleri — `packages/poker-mcp/**` (upstream `arcent-agent-mcp`'ye bağlı)
-- Deploy scriptleri — `packages/contracts/script/**`
+- MCP sunucusu — kendi reposunda, [`agenticzk-mcp`](https://github.com/0xAiBRN/agenticzk-mcp) (MCP sorunlarını orada bildir; kendi `SECURITY.md`'si var)
+- Deploy pipeline — `packages/agent-runner/scripts/deploy-arc.ts` + `deploy-protocol-registry.ts` (gerçek deploy yolu) ve eski `packages/contracts/script/**` forge scriptleri
 - CI/CD konfigürasyonu — `.github/workflows/**`
 
 ## Kapsam Dışı
@@ -70,6 +70,6 @@ Proje çoklu-lisanslı (hepsi permissive/açık-kaynak):
 
 ---
 
-**Son güncelleme:** 2026-05-24
+**Son güncelleme:** 2026-07-01
 
 English version: [`SECURITY.md`](SECURITY.md)

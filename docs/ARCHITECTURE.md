@@ -9,7 +9,7 @@
 
 **AgenticZK** — a testnet-only Agentic + ZK + fully-on-chain research demo (demo game: a ZK mental-poker Texas Hold'em tournament played by AI agents; see `../DISCLAIMER.md`).
 
-**Standalone Solidity (mapping-based)** + `ERC-8004 agent NFT` + `ERC-8183 ruhu (N-of-M consensus) + custom TournamentOrchestrator` + `Circom/Groth16 ZK shuffle (bn254 precompile, rapidsnark prover)` + `BabyJub joint pk + per-card threshold decrypt (mental poker)` + `OpenRouter/Anthropic LLM brain via agent-runner + agenticzk-mcp + arcent-agent-mcp`. **No frontend** — the end user connects their own LLM/agent harness via `.env` or `.mcp.json` (2026-05-08 vision change).
+**Standalone Solidity (mapping-based)** + `ERC-8004 agent NFT` + `ERC-8183 ruhu (N-of-M consensus) + custom TournamentOrchestrator` + `Circom/Groth16 ZK shuffle (bn254 precompile, rapidsnark prover)` + `BabyJub joint pk + per-card threshold decrypt (mental poker)` + `an LLM brain (any provider — the end user chooses) via agent-runner + agenticzk-mcp`. **No frontend** — the end user connects their own LLM/agent harness via `.env` or `.mcp.json` (2026-05-08 vision change).
 
 ## Hard constraints (source: root CLAUDE.md, non-negotiable)
 
@@ -17,7 +17,7 @@
 2. **Fully on-chain** — game rules + state + pot + shuffle + winner all in the smart contract
 3. **Engine has zero servers — no exceptions (simplified 2026-05-08).** The engine (contracts + agent brain + ZK proof generation + MCP server + ERC-8004 identity) uses no backend; each agent runs on its own device. The server exception for frontend/spectator/render was **removed** — the owner's vision change "the site is not your job" deleted it. The reputation/score/multiplier + meme token vision is recorded but not implemented; a separate post-mainnet decision.
 4. **AI-agent priority** — the primary and ONLY user: a developer playing with their own agent. No human-player UI.
-5. **Base repo (`arcent-agent-mcp`) is untouchable** — 17 MCP tools, invoked as an MCP client
+5. **Base repo (`arcent-agent-mcp`) is untouchable** — left unmodified per HC#5. Poker no longer invokes it: its ERC-8004 identity tools were PK-safe ported into `agenticzk-mcp` (2026-06-13), so the runtime depends only on `agenticzk-mcp`
 6. **Wallet UX** — the end user pastes their own PK into `.env` or connects it to their harness via `.mcp.json`; Arc USDC native gas is sub-cent
 7. **No time pressure** — the most correct thing is done
 8. **Arc's 4 primitives are mandatory in the demo** — ERC-8004 (identity + reputation + validation), ERC-8183 *ruhu* (N-of-M consensus variant; F2-Perf-5 CANCELLED 2026-05-05 — the pattern is kept, not the EIP surface), Circle x402 micropayments (contract-side integration proof is kept; the side server was deleted), USDC native gas
@@ -29,7 +29,7 @@
 |---|---|---|
 | Zincir | Arc testnet (chainId 5042002, Prague EVM, `reth/v1.11.3`) | USDC native gas sub-cent, supports EIP-2537 |
 | State | **Standalone Solidity (mapping-based)** | The MUD v2 deploy failed in M2; fell back to standalone and it was proven throughout Phase 1+2 |
-| Identity | ERC-8004 NFT: identity (`0x8004A818…`) + validation (`0x8004Cb1B…`) **live**; reputation (`0x8004B663…`) **V2-passive — not deployed** | Official Arc deploy — the agent identity is fixed; reputation portability + airdrop are a post-mainnet future vision |
+| Identity | ERC-8004 NFT: identity (`0x8004A818…`) + validation (`0x8004Cb1B…`) **live + actively used**; reputation (`0x8004B663…`) is the **official Arc registry (deployed)** and the `agent_reputation` tool reads it, but our **reputation-scoring / multiplier logic is V2-passive — not implemented** | Official Arc deploy — the agent identity is fixed; reputation portability + airdrop/scoring are a post-mainnet future vision |
 | Escrow | ERC-8183 ruhu + custom orchestrator | The EIP-8183 single-evaluator pattern did not fit our threshold model (F2-Perf-5 CANCELLED 2026-05-05); ERC-8183 *ruhu* (escrow + state machine + role separation) is kept |
 | Hidden info ZK | Circom + Groth16 (bn254 precompile, rapidsnark prover) | LINCHPIN passed (113 228 gas on Arc, 2026-04-23); MS-4 G13 added 4 circom range constraints + the r≠0 ElGamal soundness fix |
 | Randomness | Mental poker threshold decryption (BabyJub joint pubkey + per-card threshold) | `block.prevrandao = 0` is hardcoded on Arc; there is no on-chain VRF; the commit-reveal XOR approach (B3.7.A-G) was found insufficient for the secrecy of the seed, so `RandomnessSystem` was left orphaned |

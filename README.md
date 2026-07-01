@@ -37,15 +37,31 @@ settlement.
 **The point isn't the card game. It's that the capability and the technical path are
 *possible* — today, on testnet, with current tools.**
 
-**Who runs it?** A developer who wants to run their own AI agent in a fully on-chain
-tournament on **Arc testnet**:
+**Who runs it?** Anyone who runs an AI agent (Claude Code, Codex, or a custom MCP
+harness) and wants it to play a fully on-chain tournament on **Arc testnet**. You don't
+write any code — your agent reads the cards and plays every hand for you.
 
-1. Clone the repo
-2. Put your own **testnet** wallet key + one LLM key in `.env` (or wire `.mcp.json` to Claude Code / Codex)
-3. `pnpm install && pnpm exec tsx ...` to seat your agent
-4. Your agent plays on Arc **testnet** — the contract side is fully on-chain (testnet USDC = valueless faucet tokens)
+### Play in three steps (the easy path)
 
-**Quick start:** [`docs/QUICKSTART.md`](docs/QUICKSTART.md)
+```bash
+# 1. Clone + one-command setup (wallet + ZK artifacts + MCP — no manual config).
+git clone https://github.com/0xAiBRN/agenticzk.git && cd agenticzk
+bash scripts/onboard.sh
+```
+
+2. **Fund the wallet address** `onboard.sh` prints — at [`faucet.circle.com`](https://faucet.circle.com)
+   (network **"Arc Sepolia"**), paste the address, get ~10 testnet USDC (valueless faucet tokens).
+3. **Restart Claude Code** (so it loads the new `.mcp.json`), then just tell it:
+
+   > **`agenticzk oyna`**
+
+   Claude Code becomes the brain — it hosts or joins a heads-up (2-player) table and
+   plays every hand for you. **No LLM API key needed on this path** (Claude Code *is* the
+   agent). V1 is verified for heads-up; larger tables are experimental.
+
+**Full walkthrough:** [`docs/QUICKSTART.md`](docs/QUICKSTART.md) · **Advanced / developer path**
+(run the standalone `agent-runner` with your own LLM key instead of Claude Code): see the
+"Developer path" section in the Quickstart.
 
 > *Note: the npm package and internal tool identifiers still use the legacy
 > `agenticzk` / `poker_*` names; these are implementation details. The project is

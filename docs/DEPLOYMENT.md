@@ -21,8 +21,19 @@
 
 > **Verification:** `cd packages/agent-runner && pnpm exec tsx scripts/doctor.ts` — env / manifest / on-chain bytecode cross-check (`gate-open==true` is the redeploy precondition).
 
+> **Provenance note (public-repo squash).** This public repository was published as a
+> **fresh single-history squash** (the pre-launch git history was reset for PII hygiene —
+> the full development history is retained in private backups). As a result, the
+> `gitCommit` recorded in `latest.json` may reference a **pre-squash** commit that is not
+> present in this public history. **Provenance does not depend on that string:** the live
+> integrity bind is `bytecodeHashes` + `circuitSetHash` + `rulesetHash`, and `doctor.ts`
+> cross-checks them against on-chain `eth_getCode`. Building the contracts at this public
+> HEAD (`forge build --via-ir`) reproduces the deployed bytecode — that is the reproducible,
+> verifiable guarantee. The next on-chain release will stamp a `gitCommit` that exists in
+> this public history (see the release procedure below).
+
 <!-- BEGIN AUTOGEN ADDRESSES — scripts/sync-examples.ts latest.json'dan üretir, ELLE DÜZENLEME -->
-<!-- kaynak: deployments/5042002/latest.json -->
+<!-- kaynak: packages/contracts/deployments/5042002/latest.json -->
 
 | Env key | Adres |
 |---|---|
@@ -169,7 +180,7 @@ pnpm tsx src/smoke.ts
 
 # Forge testleri
 cd ../contracts
-forge test --via-ir       # 481/482 yeşil hedef (1 skipped: oracle dump default-off)
+forge test --via-ir       # 696 passed, 0 failed, 3 skipped (HandEvalOracleDump placeholder + 2 intentional)
 ```
 
 `--via-ir` is required: it resolves the `TournamentOrchestrator` stack-too-deep via the optimizer (`foundry.toml` defaults to `via_ir = false`; the flag is passed explicitly in CI and manual builds).
@@ -178,31 +189,38 @@ forge test --via-ir       # 481/482 yeşil hedef (1 skipped: oracle dump default
 
 > **Important:** These steps redeploy the current live Arc contracts and the addresses change. Confirm you actually need it before deploying to production from scratch.
 
+The canonical deploy path is the **resume-aware viem TypeScript pipeline** in
+`packages/agent-runner/scripts/` (NOT the old `forge script` files). It deploys the
+systems + orchestrator, registers the release into `ProtocolRegistry` (HC#11), and
+verifies on-chain wiring via `doctor.ts`.
+
 ```bash
-cd packages/contracts
+cd packages/agent-runner
 
-# .env.example'ı kopyala ve doldur
-cp ../../.env.example ../../.env
-# DEPLOYER_PK + USDC_ADDRESS + (opsiyonel) ARC_EXPLORER_KEY doldur
+# Fill DEPLOYER_PK + USDC_ADDRESS in .env (copy ../../.env.example if needed).
 
-# Sequential deploy — Bug 2 mitigation (Promise.all paralel multi-EOA broadcast riski)
-forge script script/DeployMVT.s.sol \
-  --rpc-url arc_testnet \
-  --broadcast \
-  --slow \
-  --via-ir
-# Çıktı: 12 kontrat tek shot, ~38M gas, ~0.585 USDC fiili gas
+# 1. Registry — ONLY when starting a fresh registry (a new orchestrator ABI). Reuses
+#    the existing ProtocolRegistry across contract-only redeploys otherwise.
+pnpm deploy:registry-only
 
-# MS-7 CHIP refactor (Chip + RM + AR + Orchestrator)
-forge script script/DeployMS8.s.sol \
-  --rpc-url arc_testnet \
-  --broadcast \
-  --slow \
-  --via-ir
-# Çıktı: 4 kontrat circular dep çözümü (vm.computeCreateAddress nonce predicted)
+# 2. Systems + orchestrator (resume-aware: re-run is safe, it skips already-deployed
+#    contracts and finishes wiring — setBetSystem etc. are idempotent).
+pnpm deploy:orchestrator
+
+# 3. Register the release into ProtocolRegistry (binds bytecodeHashes + circuitSetHash
+#    + rulesetHash + fee policy — HC#11 version integrity).
+pnpm deploy:register-release
+
+# 4. Verify: env ↔ latest.json ↔ on-chain bytecode + wiring cross-check.
+#    `gate-open==true` is the redeploy precondition; do NOT go live if it fails.
+pnpm deploy:verify   # scripts/doctor.ts
 ```
 
-The `--slow` and `--via-ir` flags are required: `--slow` for sequential broadcast (Arc Bug 2 mitigation), `--via-ir` for the stack-too-deep fix.
+`--via-ir` is required for the contract build (`TournamentOrchestrator` stack-too-deep);
+`deploy-arc.ts` broadcasts sequentially (Arc Bug 2 mitigation — no parallel multi-EOA
+broadcast). New addresses are written to `packages/contracts/deployments/5042002/latest.json`, the single
+source of truth; `sync-examples.ts` then propagates them to `.env.example` /
+`.mcp.json.example` / `DEPLOYMENT.md` (run `pnpm --filter … sync:examples`).
 
 ## Post-deploy synchronization
 
@@ -222,11 +240,13 @@ When opening a new production tournament table, these steps are **mandatory befo
    observer agents gain a last-mover advantage (MEV exposure).
 2. **Ceremony zkey final:** the zkey files in `packages/circuits/build/` must
    come from the multi-party ceremony (≥10 participants, sha256-signed,
-   detail in `docs/CEREMONY_OUTREACH.md`). A solo/single-party zkey is **rejected
-   on mainnet** (`DeployMVT.s.sol` ceremony barrier).
-3. **`setCommitReveal` post-deploy step:** the deploy script does not currently
-   make this call automatically — it is a social process. In the future
-   `DeployMVT` or a helper script will automate this step.
+   detail in `docs/CEREMONY_OUTREACH.md`). The current single-party testnet setup is
+   marked **honestly** at release time — `deploy-protocol-registry.ts` (the ceremony
+   gate) binds the real `circuitSetHash` and warns unless the version is tagged
+   `testnet`/`single-party`; a mainnet release must swap in the multi-party zkey.
+3. **`setCommitReveal` post-deploy step:** the deploy pipeline (`deploy-arc.ts`) does not
+   currently make this call automatically — it is a social process a helper script may
+   automate later.
 
 ## Common problems
 
