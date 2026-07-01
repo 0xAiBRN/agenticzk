@@ -28,7 +28,7 @@
     "@modelcontextprotocol/sdk": "^1.29.0",
     "dotenv": "^17.4.1",
     "ffjavascript": "^0.3.1",
-    "openai": "^4.95.0",
+    "openai": "^6.45.0",
     "viem": "^2.49.3"
   },
   "devDependencies": {
