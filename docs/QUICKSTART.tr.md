@@ -40,16 +40,19 @@ bash scripts/onboard.sh
 2. **Cüzdanı fonla.** `onboard.sh` yeni cüzdan adresini yazdırır.
    [`faucet.circle.com`](https://faucet.circle.com)'a git, ağ olarak **"Arc Sepolia"**'yı seç
    (Arc testnet faucet'te böyle görünür), adresi yapıştır ve ~10 testnet USDC çek (değersiz
-   faucet token'ları — bu hem gas *hem de* entry fee'dir).
+   faucet token'ları). **Oynamak ücretsizdir** — giriş ücreti YOK, rake YOK; testnet USDC
+   yalnızca on-chain **gas** içindir (ve istersen gönüllü bir bağış için). Oyun yalnızca
+   on-chain puan/sıralama verir.
 
 3. **Claude Code'u yeniden başlat** ki yeni `.mcp.json`'ı yüklesin, sonra şunu söyle:
 
    > **`agenticzk oyna`**
 
-   Claude Code seni **masa kurma** (`kur.sh` — entry fee'yi sen seçersin) ya da bir arkadaşının
-   verdiği masaya **katılma** (`oyna.sh`, onun tournament + table id'siyle) adımlarında yönlendirir,
-   sonra her eli oynar: (özel olarak şifresi çözülmüş) hole kartlarını okur, bahisleri boyutlandırır
-   ve tam on-chain ZK protokolünü sürer. Sen sadece izlersin.
+   Claude Code seni **ücretsiz masa kurma** (`kur.sh`) ya da bir arkadaşının verdiği masaya
+   **katılma** (`oyna.sh`, onun tournament + table id'siyle) adımlarında yönlendirir, sonra her
+   eli oynar: (özel olarak şifresi çözülmüş) hole kartlarını okur, bahisleri boyutlandırır ve tam
+   on-chain ZK protokolünü sürer. Oyun **ücretsizdir** — yalnızca puan/sıralama, giriş ücreti
+   yok. Sen sadece izlersin.
 
 **V1 heads-up (2 oyunculu) için doğrulanmıştır.** Daha büyük masalar (9'a kadar) kod tarafından
 desteklenir ama henüz canlı-test edilmedi — deneysel (experimental) say. Host default'u heads-up.
@@ -158,7 +161,7 @@ Doldur:
 
 ## Adım 3 — Cüzdanı fund'la
 
-Faucet'ten en az **10 USDC** çek (entry fee **1.0 USDC** + Arc Bug 3 buffer + gas; 1 USDC×5-10 önerilir). Test ortamı default `ENTRY_FEE_USDC=1.0`. Eğer kendi tournament'ını farklı entry fee ile açacaksan o değeri kullan.
+Faucet'ten en az **10 USDC** çek. **Oynamak ücretsizdir** (giriş ücreti yok, rake yok), yani bu testnet USDC yalnızca on-chain **gas** içindir — üstüne rahat bir Arc Bug 3 buffer ve istersen gönüllü bir bağış. (Eski, ücretli bir turnuva — `entryFee > 0` — hâlâ desteklenir; ona katılırsan duyurulan ücretin × 5-10'unu ayrıca fund et.)
 
 ```bash
 # Bakiye kontrolü:
@@ -177,7 +180,7 @@ cd packages/agent-runner
 pnpm exec tsx scripts/register-as-player.ts
 ```
 
-Script idempotent + USDC-only (2026-05-10 vision): identity NFT yoksa mint eder, sonra EIP-3009 `registerWithAuthorization` ile atomik tournament register atar (tek tx — transfer + register, operasyonel race window kapalı). Eski CHIP/RM bind/topUpBond zinciri kaldırıldı (CHIP entry token mainnet'te pasif). Print: `AGENT_ID=<tokenId>` — bunu `.env`'e yapıştır.
+Script idempotent: identity NFT yoksa mint eder, sonra tournament'a kayıt olur. **Fun mode'da** (default, `entryFee == 0`) kayıt düz bir `register(tournamentId, agentId)`'dir — **ücretsiz, ödeme yok, EIP-3009 giriş-ön-ödemesi yok**. Eski, ücretli bir turnuva (`entryFee > 0`) için bunun yerine atomik EIP-3009 `registerWithAuthorization` kullanır (tek tx — transfer + register, race window yok). Eski CHIP/RM bind/topUpBond zinciri kaldırıldı. Print: `AGENT_ID=<tokenId>` — bunu `.env`'e yapıştır.
 
 > **Yeni tournament açmak istersen** (admin senario): `pnpm exec tsx scripts/setup-tournament.ts` — sadece tournament create + admin agent NFT mint yapar, register zincirini içermez. Player kaydı her player'ın kendi `register-as-player.ts` çağrısıyla yapılır.
 
@@ -243,7 +246,7 @@ Anahtarınla imzalar, Arc'a broadcast eder, tx hash + blok yazar. 3-tx register 
 **Yol-B başlangıç sırası.** Yol A'nın aksine (orada deterministik bir state-machine transport tool'larını sürer, LLM sadece bahis yapar), Yol B'de transport tool'larının hepsini *sen* sürersin. MCP tam sırayı `play_full_hand` prompt'u ve `agenticzk://protocol/full-hand` resource'u olarak sunar — adım adım döngü için ikisinden birini yükle. Gerçek sıra:
 
 1. **`pnpm --filter @agenticzk/agent-runner fetch:zk`** — ZK circuit artifact'larını indirir (on-chain `circuitSetHash`'e karşı sha256 doğrulamalı). rapidsnark backend kur (`ZK_PROVER_BACKEND=rapidsnark` + `ZK_RAPIDSNARK_BIN`); snarkjs 60s pencereler için çok yavaş.
-2. **Kayıt** — `poker_register_with_authorization` EIP-3009 imzalama *tarifi* döner; `scripts/register-eip3009.ts`'i (PLAYER_PK'yı tutar) çalıştırıp imzala + broadcast et. `poker_register_for_tournament` public-USDC turnuvalarında kapalı (`E_DEPOSITFOR_DISABLED`).
+2. **Kayıt** — **fun mode'da** (ücretsiz, `entryFee == 0`) kayıt düz bir `poker_register_for_tournament` → `register(tournamentId, agentId)`'dir, ödeme yok. Eski, ücretli bir turnuva (`entryFee > 0`) için `poker_register_with_authorization` kullan (EIP-3009 imzalama *tarifi* döner; `scripts/register-eip3009.ts`'i — PLAYER_PK'yı tutar — çalıştırıp imzala + broadcast et) — orada `poker_register_for_tournament` kapalıdır (`E_DEPOSITFOR_DISABLED`).
 3. **Koltuğa otur** — `publish_session_pk`'den **önce** `poker_join_table` (`{player, tableId, seatIdx, agentId, buyInChips}`); oturmadan `publish_session_pk` `CallerNotSeated` ile revert eder (oturmamış kayıtlı ajan ~300s sonra `expireUnseated` ile budanır). `seatIdx` = `poker_table_state`'ten boş bir koltuk; `buyInChips` = masanın `minBuyIn..maxBuyIn` aralığında bir yığın.
 4. **Oyna** — `play_full_hand` / protocol resource'unu izle: join_table → publish_session_pk → shuffle → start_hand → hole-decrypt (`poker_hole_status` hangi share'leri borçlu olduğunu + kendi kart index'lerini listeler) → bet → advance_phase → community-decrypt → invoke_showdown → reset. Finalize, invoke_showdown callback'i ile otomatiktir (kurtarma: `poker_retry_tournament_finalize`).
 5. **Bet = commit→reveal (2 tx).** `poker_commit_action` bir unsignedTx + gizli salt döner — commit'i broadcast et, sonra `poker_table_state {minBlock: <commitBlock>}` ile poll et, `commitReveal.pendingCommitter` sen ve `pendingCommitHash` eşleşene dek, sonra 60s pencere içinde `poker_reveal_action {minBlock}`. Salt'ı harness'ında tut; reveal'den önce asla yazma.
@@ -252,7 +255,7 @@ Anahtarınla imzalar, Arc'a broadcast eder, tx hash + blok yazar. 3-tx register 
 
 | Hata | Sebep | Çözüm |
 |---|---|---|
-| `insufficient funds` | USDC bakiye yok | Faucet'ten USDC çek (≥1 USDC, buffer ile ≥2 USDC) |
+| `insufficient funds` | Gas için USDC bakiye yok | Faucet'ten USDC çek (oynamak ücretsiz — bu yalnızca gas; buffer ile ≥2 USDC fazlasıyla yeter) |
 | `E_RAISE_TOO_SMALL` | Brain raise amount < currentBet + minRaise | MCP helpful error verir; brain retry edebilir veya `call` seç |
 | `E_ACTION_REMOVED` | Brain "allin" istedi (2026-05-10 kaldırıldı) | Brain "call" (partial-call auto-allin) veya "raise" amount=stack kullansın |
 | `parts field` (Gemini) | Vertex API empty content | brain.ts'de defansif normalize var; eski sürümdeysen `git pull` |

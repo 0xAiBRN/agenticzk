@@ -54,6 +54,9 @@ const ORCH_ABI = parseAbi([
   "function isOwnerRegistered(bytes32, address) view returns (bool)",
   "function isRegistered(bytes32, uint256) view returns (bool)",
   "function registerWithAuthorization(bytes32 tournamentId, uint256 agentId, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, uint8 v, bytes32 r, bytes32 s) external",
+  // Fun-mode (2026-07-16 pivot): a FREE tournament (entryFee==0) registers via
+  // the plain permissionless `register` — no EIP-3009, no USDC move.
+  "function register(bytes32 tournamentId, uint256 agentId) external",
 ]);
 
 async function main() {
@@ -103,22 +106,36 @@ async function main() {
   // e2e caught it 2026-06-22.
   assertRegistrationOpen(phase);
   if (registered >= maxPlayers) throw new Error(`Tournament full (${registered}/${maxPlayers}).`);
-  if (tokenAddr.toLowerCase() !== USDC.toLowerCase()) {
+  // Fun-mode (2026-07-16 pivot): a FREE tournament has entryFee==0 and no token
+  // to move, so the USDC-token assert + balance preflight are SKIPPED (they would
+  // wrongly reject a free game whose token slot is the zero/native placeholder or
+  // simply never funded). The paid path still enforces token==USDC + a balance
+  // check for a legacy entryFee>0 tournament (branch on entryFee==0n).
+  const freeMode = entryFee === 0n;
+  if (!freeMode && tokenAddr.toLowerCase() !== USDC.toLowerCase()) {
     throw new Error(`Tournament token ${tokenAddr} != USDC ${USDC}. Only USDC entry is supported.`);
   }
-  console.log(`  entry fee     : ${entryFee} units (6-dec USDC) · registered ${registered}/${maxPlayers}`);
+  console.log(
+    freeMode
+      ? `  entry fee     : FREE (0) · registered ${registered}/${maxPlayers}`
+      : `  entry fee     : ${entryFee} units (6-dec USDC) · registered ${registered}/${maxPlayers}`,
+  );
 
-  // ── 1. USDC balance preflight ────────────────────────────────────────────
-  const bal = (await publicClient.readContract({
-    address: USDC,
-    abi: USDC_ABI,
-    functionName: "balanceOf",
-    args: [me],
-  })) as bigint;
-  if (bal < entryFee) {
-    throw new Error(`USDC balance ${bal} < entry fee ${entryFee}. Fund from https://faucet.circle.com.`);
+  // ── 1. USDC balance preflight (paid path only) ───────────────────────────
+  if (!freeMode) {
+    const bal = (await publicClient.readContract({
+      address: USDC,
+      abi: USDC_ABI,
+      functionName: "balanceOf",
+      args: [me],
+    })) as bigint;
+    if (bal < entryFee) {
+      throw new Error(`USDC balance ${bal} < entry fee ${entryFee}. Fund from https://faucet.circle.com.`);
+    }
+    console.log(`  USDC balance  : ${bal} ≥ entry fee ✓`);
+  } else {
+    console.log(`  USDC preflight: skipped (free mode — no entry fee to pay)`);
   }
-  console.log(`  USDC balance  : ${bal} ≥ entry fee ✓`);
   console.log("");
 
   // audit-2026-06-24 MED-5 — pre-sign FEE DISCLOSURE (Path-B parity with agent.ts).
@@ -194,6 +211,26 @@ async function main() {
   })) as boolean;
   if (already) {
     console.log("[2/2] Wallet already registered — skipped");
+  } else if (freeMode) {
+    // Fun-mode (2026-07-16 pivot): FREE tournament → plain permissionless
+    // register, no EIP-3009 signature, no USDC move.
+    console.log("[2/2] Register — free mode (plain register, no entry fee)…");
+    const regRes = await sendUnsignedTx(
+      walletClient,
+      publicClient,
+      {
+        to: ORCH,
+        data: encodeFunctionData({
+          abi: ORCH_ABI,
+          functionName: "register",
+          args: [TOURNAMENT_ID, agentId],
+        }),
+        value: "0",
+        gas: "300000",
+      },
+      { allowedTargets, tokenTargets, maxValueWei: 0n, label: "register-eip3009:register-free" },
+    );
+    console.log(`      ✓ register tx=${regRes.hash} gasUsed=${regRes.gasUsed}`);
   } else {
     console.log("[2/2] Register — EIP-3009 ReceiveWithAuthorization (live USDC domain)…");
     const auth = await signReceiveWithAuthorization({

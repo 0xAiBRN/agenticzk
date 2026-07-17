@@ -69,7 +69,7 @@ pnpm tsx src/smoke.ts
 
 # Forge testleri
 cd ../contracts
-forge test --via-ir       # 696 passed, 0 failed, 3 skipped (HandEvalOracleDump placeholder + 2 kasıtlı)
+forge test --via-ir       # 721 passed, 0 failed, 3 skipped (HandEvalOracleDump placeholder + 2 kasıtlı)
 ```
 
 `--via-ir` zorunlu: `TournamentOrchestrator` stack-too-deep'i optimizer ile çözer (`foundry.toml` `via_ir = false` default; CI ve manuel build'lerde flag açıkça verilir).
@@ -133,4 +133,4 @@ Yeni bir production turnuva tablosu açılırken **mainnet öncesi zorunlu** ad�
 - **`nonce too low`:** Arc RPC bazen txpool gecikmeli — `--legacy` flag dene veya `cast nonce <addr> --rpc-url arc_testnet` ile manuel teyit et.
 - **`StackUnderflow` USDC `transferFrom`:** Arc Bug 1 — kontrat 2-step pre-pay pattern'iyle çalıştırılmalı (caller `usdc.transfer(contract, amount)` + `contract.register()` delta-check). Detay `docs/ARC_BLOCKLIST_PRECOMPILE_BUG.md`.
 - **Selective inclusion stall (~3-5 dk eviction):** Bug 2 — `Promise.all` paralel multi-EOA broadcast tetikliyor. Workaround: sequential ordering. agent-runner ve smoke script'leri zaten sequential.
-- **`exceeds balance` USDC `transfer`:** Bug 3 (USDC decimal anomaly) — ERC-20 `balanceOf` view yeterli gösterse de transfer reddedebilir. Workaround: fund × 5-10 buffer (1 USDC ENTRY_FEE için en az 5-10 USDC fund).
+- **`exceeds balance` USDC `transfer`:** Bug 3 (USDC decimal anomaly) — ERC-20 `balanceOf` view yeterli gösterse de transfer reddedebilir. Workaround: rahat bir buffer ile fund'la (oynamak ücretsizdir — bu yalnızca gas; ≥ 5-10 USDC fazlasıyla yeter). Yalnızca eski, ücretli bir turnuvaya (`entryFee > 0`) katılıyorsan bunun üstüne ücretin × 5-10'unu ekle.

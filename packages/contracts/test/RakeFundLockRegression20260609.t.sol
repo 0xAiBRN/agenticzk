@@ -120,7 +120,8 @@ contract RakeFundLockRegression20260609 is Test {
             treasury,
             HOUSE_BPS, ORG_BPS,
             false, address(0),
-            address(0), 0
+            address(0), 0,
+            false, address(0)
         );
 
         address[4] memory players = [ALICE, BOB, CAROL, DAVE];
@@ -390,7 +391,8 @@ contract RakeFundLockRegression20260609 is Test {
         MockERC20 tok = new MockERC20();
         TournamentOrchestrator orch = new TournamentOrchestrator(
             address(identity), address(0),
-            HOUSE, HOUSE_BPS, ORG_BPS, false, address(0), address(0), 0
+            HOUSE, HOUSE_BPS, ORG_BPS, false, address(0), address(0), 0,
+            false, address(0)
         );
         (uint16[] memory bps, int64[] memory rep) = _payout();
         vm.prank(ORG);

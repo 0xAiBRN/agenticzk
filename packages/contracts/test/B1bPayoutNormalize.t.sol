@@ -57,7 +57,7 @@ contract B1bPayoutNormalizeTest is Test {
         tourney  = new TournamentOrchestrator(
             address(identity), address(0),
             address(0), 0, 0, false, address(0),
-            address(0), 0
+            address(0), 0, false, address(0)
         );
         ts = new TableSystem(address(identity), address(0), 0);
         ts.setBetSystem(address(new MockBetSystem()));
@@ -555,7 +555,7 @@ contract B1bPayoutNormalizeTest is Test {
         TournamentOrchestrator rakeTourney = new TournamentOrchestrator(
             address(identity), address(0),
             treasury, 100, 100, false, address(0),
-            address(0), 0
+            address(0), 0, false, address(0)
         );
 
         // Create + bind a fresh table to the rake orchestrator.

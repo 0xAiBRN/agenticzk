@@ -42,7 +42,9 @@ contract F1MultiTokenInvariantTest is Test {
             false,       // isPublicUsdcOnly
             address(0),  // publicUsdcAddress
             address(0),  // protocolRegistry (gate disabled)
-            0            // protocolVersion
+            0,           // protocolVersion
+            false,       // freeMode
+            address(0)   // pointsRegistry
         );
         aliceAgent = identity.registerFor(ALICE, "ipfs://alice");
         bobAgent = identity.registerFor(BOB, "ipfs://bob");

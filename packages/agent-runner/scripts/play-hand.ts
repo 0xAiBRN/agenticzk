@@ -5,7 +5,10 @@
 //   • the poker MCP (McpClient → poker_* tools; every write returns an unsignedTx),
 //   • the agent-runner signer (makeClients + sendUnsignedTx in arc-tx.ts),
 //   • the signer-boundary whitelist (tx-whitelist.ts),
-//   • register-eip3009.ts for the EIP-3009 entry-fee register (shelled out, idempotent).
+//   • register-eip3009.ts for register (shelled out, idempotent). Fun-mode
+//     (2026-07-16 pivot): a FREE tournament (entryFee==0) registers via the plain
+//     permissionless register() — no EIP-3009, no USDC; register-eip3009.ts
+//     branches on the on-chain entryFee. A legacy paid game still uses EIP-3009.
 //
 // It does NOT import hand-state-machine.ts / orchestrator.ts — it is a fresh,
 // minimal re-implementation of the *logic*, so it genuinely demonstrates Path-B

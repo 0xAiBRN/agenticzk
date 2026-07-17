@@ -71,7 +71,8 @@ contract ProtocolRegistryGateTest is Test {
         return new TournamentOrchestrator(
             address(identity), address(0),
             address(0), 0, 0, false, address(0),
-            registry_, version_
+            registry_, version_,
+            false, address(0)
         );
     }
 

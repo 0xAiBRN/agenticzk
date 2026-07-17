@@ -48,7 +48,7 @@ contract TournamentCallbackTest is Test {
         tourney  = new TournamentOrchestrator(
             address(identity), address(0),
             address(0), 0, 0, false, address(0),
-            address(0), 0
+            address(0), 0, false, address(0)
         );
         ts       = new TableSystem(address(identity), address(0), 0);
         // 2026-05-10 — High #7-B advancePhase guard. Bu fixture'da gerçek

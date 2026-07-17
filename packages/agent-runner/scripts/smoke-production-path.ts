@@ -84,14 +84,10 @@ import {
   CHAIN_ID,
   makeArcTransport,
   makeRetryingPublicClient,
-  ARC_TESTNET,
 } from "../src/arc-chain-config.js";
 import { sendUnsignedTx, makeClients } from "../src/arc-tx.js";
-import {
-  randomEip3009Nonce,
-  signReceiveWithAuthorization,
-} from "../src/eip3009.js";
 import { encodeSetCommitReveal } from "../src/commit-reveal-setup.js";
+import { fullFieldPayoutBps } from "../src/payout.js";
 import { resolveMcpServerDir } from "../src/paths.js";
 // .env loading handled by load-env.js (imported first, rank1/F2) — canonical-first, CWD-independent.
 
@@ -106,7 +102,12 @@ if (!Number.isInteger(NUM_AGENTS) || NUM_AGENTS < 2 || NUM_AGENTS > 8) {
   console.error(`[prod-smoke] NUM_AGENTS must be 2..8; got ${NUM_AGENTS}`);
   process.exit(1);
 }
-const MAX_HANDS = Number(process.env.MAX_HANDS ?? 3);
+// B3 (Codex gpt-5.6-sol 2026-07-16) — MAX_HANDS now sizes the watcher's WALL-CLOCK
+// patience (deadline = MAX_HANDS * HAND_TIMEOUT_MS), NOT a premature hand-count give-up.
+// A real freezeout needs many hands to reach a single survivor; the contract still
+// guarantees finalize by its own on-chain cap (100). Default is generous so a genuine
+// tournament always has time to finalize; the watcher exits the instant it observes it.
+const MAX_HANDS = Number(process.env.MAX_HANDS ?? 40);
 const SETUP_TIMEOUT_MS = Number(process.env.SETUP_TIMEOUT_MS ?? 180_000);
 // B#1 no-show proof (2026-06-08). When > 0, the LAST NO_SHOW_COUNT wallet slots
 // are registered DIRECTLY (EIP-3009) but their agent subprocess is NEVER spawned
@@ -168,6 +169,9 @@ const ENV = {
   showdownInvoker: need("POKER_SHOWDOWN_INVOKER"),
   handFlowRouter: need("POKER_HAND_FLOW_ROUTER"),
   usdc: need("USDC_ADDRESS"),
+  // Fun-mode (2026-07-16 pivot): PointsRegistry — required for the finalize
+  // assertion (>=1 PointsAwarded). Auto-synced into .env from latest.json.
+  pointsRegistry: need("POKER_POINTS_REGISTRY"),
 };
 
 // ---------------------------------------------------------------------------
@@ -190,10 +194,23 @@ const ORCH_ABI = parseAbi([
   "function totalCommittedByToken(address) view returns (uint256)",
   "function isRegistered(bytes32,uint256) view returns (bool)",
   "function isOwnerRegistered(bytes32,address) view returns (bool)",
-  // B#1 no-show proof — direct EIP-3009 register of a registrant that never seats.
-  "function registerWithAuthorization(bytes32 tournamentId, uint256 agentId, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, uint8 v, bytes32 r, bytes32 s)",
+  // Fun-mode (2026-07-16 pivot): FREE tournament → plain permissionless register
+  // (no EIP-3009, no USDC). The B#1 no-show proof now uses this too.
+  "function register(bytes32 tournamentId, uint256 agentId)",
   "function tournamentSummary(bytes32) view returns (uint8 phase, uint8 minPlayers, uint8 maxPlayers, uint8 registered)",
   "event TournamentFinalized(bytes32 indexed tournamentId, uint256[] ranking)",
+  // Finalize emits PayoutQueued ONLY when amount>0 → free mode has ZERO of these.
+  // Codex-review 2026-07-16 (BLOCKER-2): the signature MUST match the contract
+  // exactly — TournamentOrchestrator.sol:454 emits
+  // PayoutQueued(bytes32 indexed tournamentId, uint256 indexed agentId, address recipient, uint256 amount).
+  // The old (bytes32,address,uint256) shape had a DIFFERENT topic0, so the "0 PayoutQueued"
+  // assertion would silently pass even if real payouts existed (false-negative).
+  "event PayoutQueued(bytes32 indexed tournamentId, uint256 indexed agentId, address recipient, uint256 amount)",
+]);
+// Fun-mode PointsRegistry — one PointsAwarded per finisher at finalize
+// (IPointsRegistry.sol). The smoke asserts >= 1 of these + ZERO PayoutQueued.
+const POINTS_ABI = parseAbi([
+  "event PointsAwarded(bytes32 indexed tournamentId, uint256 indexed agentId, uint64 placementPts, uint64 achievementBits, uint64 achievementPts, uint256 newTotal)",
 ]);
 const TABLE_ABI = parseAbi([
   "function createTable(bytes32,uint8,uint256,uint256,uint256,uint256)",
@@ -214,11 +231,12 @@ const TABLE_ABI = parseAbi([
 // agent path (`src/agent.ts`).
 // ---------------------------------------------------------------------------
 
-// Brain MCP poker_register_for_tournament default = "1.00" USDC entryFeeUsdc
-// when caller omits the arg. The production prompt doesn't teach the brain to
-// pass a specific fee → setup MUST use the MCP default or the 3-step
-// (transfer + depositFor + register) chain reverts on amount mismatch.
-const ENTRY_FEE_USDC = parseUnits("1.0", 6);
+// Fun-mode (2026-07-16 pivot): the game is FREE — entry fee is 0. The free-mode
+// contract enforces entryFee==0 (EntryFeeMustBeZeroInFreeMode); registration is
+// the plain permissionless register() (no EIP-3009, no USDC move). Agents still
+// need a small NATIVE-USDC gas buffer (Arc gas is sub-cent), but no entry-fee
+// headroom is required.
+const ENTRY_FEE_USDC = 0n;
 const STARTING_STACK = 1_000n;
 const SMALL_BLIND = 50n;
 const BIG_BLIND = 100n;
@@ -231,12 +249,12 @@ const MAX_BUY_IN = 50_000n;
 // (BLIND_SCHEDULE_PERIOD=0 = disabled; multiplierBps min 10_000=1× max 65535=6.5×).
 const BLIND_SCHEDULE_PERIOD = Number(process.env.BLIND_SCHEDULE_PERIOD ?? "10");
 const BLIND_SCHEDULE_MULTIPLIER_BPS = Number(process.env.BLIND_SCHEDULE_MULTIPLIER_BPS ?? "20000");
-// 1 USDC entry × 4 agents → 4 USDC. Default 10 USDC per agent buffer for gas +
-// multiple retry attempts (smoke parity). Env-configurable (MIN_AGENT_USDC, in
-// whole USDC) so resource-constrained runs — e.g. several CONCURRENT tournaments
-// sharing the 8-wallet bankroll (stress test #47) — can lower the per-agent
-// target. Arc gas is sub-cent, so 6 USDC (1 entry + ~5 gas) is ample for a run.
-const MIN_AGENT_USDC = parseUnits(process.env.MIN_AGENT_USDC ?? "10", 6);
+// Fun-mode (2026-07-16 pivot): no entry fee — this is a NATIVE-USDC GAS buffer
+// ONLY. Arc gas is sub-cent, so a small buffer covers a full run's txs + retries.
+// Default lowered to 2 USDC per agent (was 10 = 1 entry + gas headroom); no
+// entry-fee component remains. Env-configurable (MIN_AGENT_USDC, whole USDC) so
+// concurrent runs sharing the 8-wallet bankroll (stress test #47) can tune it.
+const MIN_AGENT_USDC = parseUnits(process.env.MIN_AGENT_USDC ?? "2", 6);
 
 // ---------------------------------------------------------------------------
 // Setup helpers
@@ -296,7 +314,11 @@ async function adminSetup(
   TOURN_ID: `0x${string}`,
   TABLE_ID: `0x${string}`,
 ): Promise<AgentSpec[]> {
-  // 0. USDC leak top-up (mirror smoke preflight).
+  // 0. USDC leak top-up (mirror smoke preflight). Fun-mode (2026-07-16 pivot):
+  //    the game is FREE, so entry fee is 0 → requiredHeadroom is 0 and no escrow
+  //    is ever committed. This preflight is effectively a no-op now (kept as a
+  //    defensive rail: if a prior PAID tournament left committed USDC, it still
+  //    tops the orchestrator up so a leak can never brick a settle).
   const orchUsdcBefore = (await publicClient.readContract({
     address: ENV.usdc,
     abi: USDC_ABI,
@@ -309,7 +331,7 @@ async function adminSetup(
     functionName: "totalCommittedByToken",
     args: [ENV.usdc],
   })) as bigint;
-  const requiredHeadroom = ENTRY_FEE_USDC * BigInt(NUM_AGENTS);
+  const requiredHeadroom = ENTRY_FEE_USDC * BigInt(NUM_AGENTS); // 0 in free mode
   if (orchUsdcBefore < totalCommitted + requiredHeadroom) {
     const topUp = totalCommitted + requiredHeadroom - orchUsdcBefore;
     console.log(
@@ -331,19 +353,12 @@ async function adminSetup(
   }
 
   // 1. Tournament + table.
-  // 2026-05-25 drift fix — kontrat kuralı line 441: `payoutBps.length == reputationDelta.length`.
-  // Önceki kod NUM_AGENTS=8 için payoutBps=8 element üretiyor ama escalation hep 4 → InvalidPayout revert.
-  // Payout MUST satisfy the contract: length <= maxPlayers (= NUM_AGENTS), sum ==
-  // 10000, every slot > 0, and reputationDelta.length == payoutBps.length —
-  // else createTournament reverts InvalidPayout. The old fixed top-4
-  // [4000,3000,2000,1000] only worked for NUM_AGENTS>=4; NUM_AGENTS=2/3 reverted
-  // (length 4 > maxPlayers). Stress test #47 (2026-06-14) caught this. Dynamic
-  // top-min(N,4) split so the smoke supports the full 2..8 range it validates.
-  const PAYOUT_TABLE: Record<number, number[]> = {
-    2: [6000, 4000],
-    3: [5000, 3000, 2000],
-  };
-  const payoutBps: number[] = PAYOUT_TABLE[NUM_AGENTS] ?? [4000, 3000, 2000, 1000];
+  // Fun-mode (2026-07-16 pivot): the FREE contract REQUIRES payoutBps.length ==
+  // maxPlayers (== NUM_AGENTS here); a top-N table reverts InvalidPayout. Build a
+  // descending WHOLE-FIELD split (sum 10000, every slot > 0) so ALL finishers stay
+  // on the ranking ladder (bps are only a ranking shape in free mode — perPlayer-
+  // Prize == 0, no PayoutQueued). reputationDelta.length == payoutBps.length.
+  const payoutBps: number[] = fullFieldPayoutBps(NUM_AGENTS);
   // reputationDelta: same length as payout, 10 for every place except the last.
   const escalation: bigint[] = payoutBps.map((_, i) =>
     i < payoutBps.length - 1 ? 10n : 0n,
@@ -523,10 +538,11 @@ function spawnAgent(
   env.POKER_HAND_FLOW_ROUTER = ENV.handFlowRouter;
   env.USDC_ADDRESS = ENV.usdc;
   env.IDENTITY_REGISTRY = ENV.identity;
-  // 2026-05-24 (Codex verdict B): state-machine owns register via EIP-3009
-  // registerWithAuthorization. Subprocess needs entry fee + chain id to build
-  // the typed-data domain. ENTRY_FEE_USDC matches the createTournament value.
-  env.AGENT_ENTRY_FEE_USDC = ENTRY_FEE_USDC.toString();
+  // Fun-mode (2026-07-16 pivot): state-machine owns register. FREE tournament →
+  // AGENT_ENTRY_FEE_USDC='0' is a VALID value (register handler ON → plain
+  // permissionless register()); a non-zero fee would drive the EIP-3009 path.
+  // ENTRY_FEE_USDC (0n) matches the createTournament value.
+  env.AGENT_ENTRY_FEE_USDC = ENTRY_FEE_USDC.toString(); // "0"
   env.ARC_CHAIN_ID = String(CHAIN_ID);
   env.WALLETS_DIR = WALLETS_DIR;
   env.ARC_TX_RPC_URL = RPC_TX;
@@ -622,11 +638,12 @@ async function waitAllRegistered(TOURN_ID: `0x${string}`, agents: AgentSpec[]): 
 }
 
 /**
- * B#1 no-show proof — register an agent DIRECTLY (EIP-3009) without ever
- * spawning its subprocess, so it pays the entry fee + counts toward `registered`
- * but never takes a seat. Mirrors register-as-player.ts's atomic register path,
- * signed with the no-show's OWN wallet (parent holds the PK only for this setup
- * tx, exactly like the agent funding above).
+ * B#1 no-show proof — register an agent DIRECTLY without ever spawning its
+ * subprocess, so it counts toward `registered` but never takes a seat. Fun-mode
+ * (2026-07-16 pivot): the game is FREE, so this is the plain permissionless
+ * register() (no EIP-3009, no USDC move) — mirrors register-as-player.ts's free
+ * path, signed with the no-show's OWN wallet (parent holds the PK only for this
+ * setup tx, exactly like the agent funding above).
  */
 async function registerNoShow(spec: AgentSpec, TOURN_ID: `0x${string}`): Promise<void> {
   if (spec.agentId === undefined) {
@@ -646,42 +663,21 @@ async function registerNoShow(spec: AgentSpec, TOURN_ID: `0x${string}`): Promise
     return;
   }
   const ns = makeClients(spec.pk, { txRpcUrl: RPC_TX, readRpcUrl: RPC_READ });
-  const auth = await signReceiveWithAuthorization({
-    walletClient: ns.walletClient,
-    publicClient,
-    token: ENV.usdc,
-    chainId: ARC_TESTNET.id,
-    from: spec.addr,
-    to: ENV.orchestrator,
-    value: ENTRY_FEE_USDC,
-    validBefore: BigInt(Math.floor(Date.now() / 1000) + 3600),
-    nonce: randomEip3009Nonce(),
-  });
   const tx = await ns.walletClient.sendTransaction({
     to: ENV.orchestrator,
     data: encodeFunctionData({
       abi: ORCH_ABI,
-      functionName: "registerWithAuthorization",
-      args: [
-        TOURN_ID,
-        spec.agentId,
-        auth.value,
-        auth.validAfter,
-        auth.validBefore,
-        auth.nonce,
-        auth.v,
-        auth.r,
-        auth.s,
-      ],
+      functionName: "register",
+      args: [TOURN_ID, spec.agentId],
     }),
-    gas: 600_000n,
+    gas: 300_000n,
   });
   const r = await publicClient.waitForTransactionReceipt({ hash: tx });
   if (r.status !== "success") {
     throw new Error(`[prod-smoke] no-show slot${spec.slot1} register revert: ${tx}`);
   }
   console.log(
-    `[prod-smoke] no-show slot${spec.slot1} (agentId=${spec.agentId}) DIRECT-registered — NEVER seats (tx=${tx})`,
+    `[prod-smoke] no-show slot${spec.slot1} (agentId=${spec.agentId}) DIRECT-registered (free) — NEVER seats (tx=${tx})`,
   );
 }
 
@@ -689,7 +685,7 @@ async function waitForFinalizedOrHandCap(
   TOURN_ID: `0x${string}`,
   TABLE_ID: `0x${string}`,
   maxHands: number,
-): Promise<void> {
+): Promise<{ finalized: boolean; finalizeBlock?: bigint }> {
   let lastHandNumber = 0n;
   // 2× ceremony block budget — Arc ~1 block/s + per-hand ~5 min worst case.
   const handTimeoutMs = Number(process.env.HAND_TIMEOUT_MS ?? 10 * 60 * 1000);
@@ -709,9 +705,17 @@ async function waitForFinalizedOrHandCap(
         );
         lastHandNumber = tbl.handNumber;
       }
-      if (tbl.handNumber > BigInt(maxHands)) {
-        console.log(`[prod-smoke] handNumber=${tbl.handNumber} exceeded MAX_HANDS=${maxHands} — exit`);
-        return;
+      // B3 (Codex gpt-5.6-sol 2026-07-16) — do NOT give up at a low watcher bound:
+      // the contract ALWAYS finalizes by the on-chain MAX_HANDS_PER_TOURNAMENT (100,
+      // chip-stack ranking) or earlier by single-survivor. Bailing at `maxHands` (3)
+      // cut a legitimate multi-hand tournament short and — with the old main() that
+      // skipped assertions — produced a false PASS. Only bail if the hand counter runs
+      // PAST the on-chain cap without a finalize (then it is genuinely broken and the
+      // non-finalize will fail the run in main). The wall-clock deadline is the primary
+      // patience bound; `maxHands` now sizes that deadline, not a premature hand cap.
+      if (tbl.handNumber > 110n) {
+        console.log(`[prod-smoke] handNumber=${tbl.handNumber} passed on-chain cap without finalize — exit`);
+        return { finalized: false };
       }
     } catch {
       /* read may be transient */
@@ -744,8 +748,9 @@ async function waitForFinalizedOrHandCap(
         fromBlock,
       });
       if (logs.length > 0) {
-        console.log(`[prod-smoke] ✓ TournamentFinalized — exit`);
-        return;
+        const finalizeBlock = logs[logs.length - 1].blockNumber ?? undefined;
+        console.log(`[prod-smoke] ✓ TournamentFinalized (block=${finalizeBlock ?? "?"}) — exit`);
+        return { finalized: true, finalizeBlock };
       }
     } catch {
       /* getLogs may be transient */
@@ -753,6 +758,127 @@ async function waitForFinalizedOrHandCap(
     await sleep(10_000);
   }
   console.log(`[prod-smoke] watcher timeout (${maxHands} hands * 10 min)`);
+  return { finalized: false };
+}
+
+/**
+ * Fun-mode (2026-07-16 pivot) finalize assertions. A FREE tournament must:
+ *   (a) emit ZERO PayoutQueued events for this tournament (perPlayerPrize == 0 →
+ *       no money moves — this is what proves "no money at stake"), and
+ *   (b) emit >= 1 PointsAwarded from the PointsRegistry for this tournament (the
+ *       ranking ladder is scored on-chain).
+ * Queries a rolling window around the finalize block (Arc caps eth_getLogs at a
+ * 10,000-block range). Throws on violation so the smoke fails loud (HC#9/HC#10).
+ */
+async function assertFreeModeFinalizeEvents(
+  TOURN_ID: `0x${string}`,
+  finalizeBlock?: bigint,
+  expectedFinishers?: number,
+): Promise<void> {
+  const head = await publicClient.getBlockNumber();
+  const anchor = finalizeBlock ?? head;
+  const fromBlock = anchor > 9000n ? anchor - 9000n : 0n;
+
+  // (a) ZERO PayoutQueued — free mode moves no money.
+  // Codex-review 2026-07-16 (BLOCKER-2, round-2): this INLINE event def MUST match the
+  // contract exactly (TournamentOrchestrator.sol:454) —
+  // PayoutQueued(bytes32 indexed tournamentId, uint256 indexed agentId, address recipient, uint256 amount).
+  // The old (bytes32,address,uint256) shape had a DIFFERENT topic0, so a real payout log
+  // would be INVISIBLE to this query and the "0 PayoutQueued" assertion would false-pass.
+  const payoutLogs = await publicClient.getLogs({
+    address: ENV.orchestrator,
+    event: {
+      type: "event",
+      name: "PayoutQueued",
+      inputs: [
+        { type: "bytes32", name: "tournamentId", indexed: true },
+        { type: "uint256", name: "agentId", indexed: true },
+        { type: "address", name: "recipient", indexed: false },
+        { type: "uint256", name: "amount", indexed: false },
+      ],
+    },
+    args: { tournamentId: TOURN_ID },
+    fromBlock,
+  });
+  if (payoutLogs.length > 0) {
+    throw new Error(
+      `[prod-smoke] FREE-MODE ASSERT FAILED — expected ZERO PayoutQueued for ${TOURN_ID} ` +
+        `but found ${payoutLogs.length}. A free tournament must move NO money (perPlayerPrize==0).`,
+    );
+  }
+  console.log(`[prod-smoke] ✓ free-mode assert: 0 PayoutQueued events (no money moved)`);
+
+  // (b) EXACT scoring from the PointsRegistry.
+  // H4 (Codex gpt-5.6-sol 2026-07-16) — assert the EXACT scoring, not merely >=1. A
+  // single successful award followed by N-1 swallowed failures (e.g. a points-auth
+  // rotation regression, or a bounded-gas exhaustion) MUST fail the run: every
+  // eligible finisher is scored exactly once, with exactly ONE champion at 100
+  // placement carrying the Champion badge. This is the H4 "exact rank/achievement"
+  // guard atop the B3 finalization guard.
+  const pointsLogs = await publicClient.getLogs({
+    address: ENV.pointsRegistry,
+    event: POINTS_ABI[0],
+    args: { tournamentId: TOURN_ID },
+    fromBlock,
+  });
+  const scored = pointsLogs.map((l) => ({
+    agentId: (l.args as { agentId?: bigint }).agentId ?? 0n,
+    placementPts: (l.args as { placementPts?: bigint }).placementPts ?? 0n,
+    achievementBits: (l.args as { achievementBits?: bigint }).achievementBits ?? 0n,
+  }));
+  if (scored.length === 0) {
+    throw new Error(
+      `[prod-smoke] FREE-MODE ASSERT FAILED — expected PointsAwarded from PointsRegistry ` +
+        `${ENV.pointsRegistry} for ${TOURN_ID} but found 0. Placement points were not scored on-chain.`,
+    );
+  }
+  const distinct = new Set(scored.map((s) => s.agentId.toString()));
+  if (distinct.size !== scored.length) {
+    throw new Error(
+      `[prod-smoke] FREE-MODE ASSERT FAILED — duplicate agentId in PointsAwarded ` +
+        `(${scored.length} events, ${distinct.size} distinct) for ${TOURN_ID}.`,
+    );
+  }
+  if (expectedFinishers !== undefined && scored.length !== expectedFinishers) {
+    throw new Error(
+      `[prod-smoke] FREE-MODE ASSERT FAILED — expected EXACTLY ${expectedFinishers} PointsAwarded ` +
+        `(one per seated finisher) for ${TOURN_ID} but found ${scored.length}. Partial/missing scoring ` +
+        `(a swallowed award would silently zero a finisher — see PointsAwardFailed events on-chain).`,
+    );
+  }
+  const champions = scored.filter((s) => s.placementPts === 100n);
+  if (champions.length !== 1) {
+    throw new Error(
+      `[prod-smoke] FREE-MODE ASSERT FAILED — expected exactly ONE champion (placementPts==100) ` +
+        `for ${TOURN_ID} but found ${champions.length}.`,
+    );
+  }
+  if ((champions[0].achievementBits & 0x1n) !== 0x1n) {
+    throw new Error(
+      `[prod-smoke] FREE-MODE ASSERT FAILED — champion (agentId=${champions[0].agentId}) missing the ` +
+        `Champion achievement bit (0x1) for ${TOURN_ID}.`,
+    );
+  }
+  // H4-a (Codex gpt-5.6-sol round-2, 2026-07-16) — the MULTISET of placement points must
+  // EXACTLY match the on-chain steep curve for the finisher count. A mis-scored rank
+  // (wrong position → wrong points) would change the multiset even if the count is right.
+  // Curve mirrors TournamentOrchestrator._placementPoints: 100,40,20,12,8,5,3,2,1 then a
+  // 1-point participation floor for ranks >= 8.
+  const curve = [100n, 40n, 20n, 12n, 8n, 5n, 3n, 2n, 1n];
+  const placementFor = (rank: number): bigint => (rank < curve.length ? curve[rank] : 1n);
+  const cmp = (a: bigint, b: bigint) => (a < b ? -1 : a > b ? 1 : 0);
+  const expectedCurve = Array.from({ length: scored.length }, (_, i) => placementFor(i)).sort(cmp).map(String);
+  const gotCurve = scored.map((s) => s.placementPts).sort(cmp).map(String);
+  if (JSON.stringify(expectedCurve) !== JSON.stringify(gotCurve)) {
+    throw new Error(
+      `[prod-smoke] FREE-MODE ASSERT FAILED — placement-point multiset ${JSON.stringify(gotCurve)} ` +
+        `≠ expected steep curve ${JSON.stringify(expectedCurve)} for ${scored.length} finishers (a rank was mis-scored).`,
+    );
+  }
+  console.log(
+    `[prod-smoke] ✓ free-mode assert: EXACTLY ${scored.length} PointsAwarded (1 champion@100 +Champion badge, ` +
+      `all distinct, placement multiset matches the steep curve)`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -847,9 +973,14 @@ async function main() {
   }
   console.log(`[prod-smoke] spawned ${children.length} agent subprocesses`);
 
-  // Subprocess cleanup on exit.
+  // Subprocess cleanup on exit. B3 (Codex gpt-5.6-sol round-2, 2026-07-16) — the exit
+  // CODE must reflect whether the run actually PROVED finalization + scoring. The prior
+  // shutdown() always `process.exit(0)`, so a SIGINT/SIGTERM (e.g. a CI timeout) mid-run
+  // produced a FALSE success. `runProved` flips true ONLY after the finalize assertions
+  // pass; shutdown (signal-triggered OR the normal `finally`) exits 1 until then.
+  let runProved = false;
   const shutdown = () => {
-    console.log(`[prod-smoke] shutdown — sending SIGINT to ${children.length} subprocesses`);
+    console.log(`[prod-smoke] shutdown (runProved=${runProved}) — sending SIGINT to ${children.length} subprocesses`);
     for (const c of children) {
       try {
         c.kill("SIGINT");
@@ -857,7 +988,7 @@ async function main() {
         /* ignore */
       }
     }
-    setTimeout(() => process.exit(0), 3_000);
+    setTimeout(() => process.exit(runProved ? 0 : 1), 3_000);
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
@@ -881,7 +1012,28 @@ async function main() {
     );
 
     // 5. Watch hand progress + finalize.
-    await waitForFinalizedOrHandCap(TOURN_ID, TABLE_ID, MAX_HANDS);
+    const watch = await waitForFinalizedOrHandCap(TOURN_ID, TABLE_ID, MAX_HANDS);
+
+    // 6. Fun-mode finalize assertions.
+    // B3 (Codex gpt-5.6-sol 2026-07-16) — a production smoke whose entire purpose is
+    // to PROVE finalization + on-chain scoring MUST fail loud if it never observed
+    // TournamentFinalized. The old code merely logged + skipped the assertions, so a
+    // non-finalized run (watcher timeout / premature hand-cap) exited 0 = FALSE PASS,
+    // exactly the "smoke ≠ proof" trap (HC#10). Any non-finalized outcome now throws.
+    if (!watch.finalized) {
+      throw new Error(
+        `[prod-smoke] NO-GO — the tournament did NOT finalize within the watch budget ` +
+          `(no TournamentFinalized for ${TOURN_ID}). A production smoke MUST reach finalization; ` +
+          `a non-finalized outcome is a real liveness/finalize failure, not a pass (HC#10).`,
+      );
+    }
+    // H4-b (Codex gpt-5.6-sol round-2, 2026-07-16) — the eligible finishers are the
+    // SEATED `players`, NOT all `agents`: no-shows register but never seat, so they
+    // never enter the ranking and are never scored. Passing `agents.length` would make
+    // a correct NO-SHOW run fail its own "exact finisher" assertion. Use players.length.
+    await assertFreeModeFinalizeEvents(TOURN_ID, watch.finalizeBlock, players.length);
+    // B3 — finalization + exact scoring PROVEN; only now may the process exit 0.
+    runProved = true;
   } finally {
     shutdown();
   }

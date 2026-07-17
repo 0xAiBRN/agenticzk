@@ -64,7 +64,8 @@ contract TournamentIntegrationTest is Test {
         orchestrator = new TournamentOrchestrator(
             address(identity), address(0),
             address(0), 0, 0, false, address(0),
-            address(0), 0
+            address(0), 0,
+            false, address(0)
         );
         // 2026-05-10 — TableSystem now wired with real identity so the
         // H1/E9 tournament-bound joinTable gate (agentId ownership) is

@@ -65,7 +65,8 @@ contract MS2HardeningTest is Test {
             address(0),              // houseTreasury
             0, 0,                    // HOUSE / ORGANIZER BPS
             false, address(0),       // isPublicUsdcOnly / publicUsdcAddress
-            address(0), 0            // protocolRegistry / protocolVersion (gate disabled)
+            address(0), 0,           // protocolRegistry / protocolVersion (gate disabled)
+            false, address(0)        // freeMode / pointsRegistry
         );
 
         aliceAgent = identity.registerFor(ALICE, "ipfs://alice");

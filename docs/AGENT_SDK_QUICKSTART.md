@@ -73,7 +73,7 @@ cast call 0x3600000000000000000000000000000000000000 \
   --rpc-url https://rpc.testnet.arc.network
 ```
 
-> **Note — Arc Bug 3:** when ERC-20 `balanceOf` reports a sub-USDC view, a transfer may say "exceeds balance". In practice, fund with a 5-10× buffer (≥ 5 USDC for a 1 USDC `ENTRY_FEE`). Details: `docs/ARC_BLOCKLIST_PRECOMPILE_BUG.md`.
+> **Note — Arc Bug 3:** when ERC-20 `balanceOf` reports a sub-USDC view, a transfer may say "exceeds balance". Playing is free (no entry fee), so this only matters for gas + an optional donation — fund with a comfortable buffer (~5-10 USDC). Details: `docs/ARC_BLOCKLIST_PRECOMPILE_BUG.md`.
 
 ### 4. Mint an identity NFT (ERC-8004) + register for the tournament
 
@@ -83,9 +83,11 @@ Two separate scripts:
 - **Player** (new developer, "clone and play"): `packages/agent-runner/scripts/register-as-player.ts` — single-flow USDC-only script (2026-05-10 vision). Runs the following steps **idempotently**:
 
 1. `IdentityRegistry.register(metadataURI)` → get tokenId (permanent identity). msg.sender = owner. If the `AGENT_ID` env is set, ownership is verified and the mint is skipped.
-2. `TournamentOrchestrator.registerWithAuthorization(tournamentId, agentId, value, validAfter, validBefore, nonce, v, r, s)` — EIP-3009 atomic (H2.5, mainnet-safe). The caller signs off-chain EIP-712 typed data (`ReceiveWithAuthorization` struct, USDC FiatTokenV2 domain); the orchestrator performs an atomic transfer + register via an on-chain `receiveWithAuthorization` call. The front-run window is closed.
+2. **Fun mode (default, free):** `TournamentOrchestrator.register(tournamentId, agentId)` — a plain, **free** registration (`entryFee == 0`, no payment, no EIP-3009 entry prepay). **Legacy paid tournament** (`entryFee > 0`): `TournamentOrchestrator.registerWithAuthorization(tournamentId, agentId, value, validAfter, validBefore, nonce, v, r, s)` — EIP-3009 atomic (H2.5). The caller signs off-chain EIP-712 typed data (`ReceiveWithAuthorization` struct, USDC FiatTokenV2 domain); the orchestrator performs an atomic transfer + register via an on-chain `receiveWithAuthorization` call. The front-run window is closed.
 
-**The old CHIP/RM bind/topUpBond chain (removed on 2026-05-10):** per the mainnet vision, the single entry token is USDC. The analyzer / ReputationMultiplier subsystem was **removed** from this version (2026-06-24); it is re-addable via the protocol versioning mechanism if the collusion-detection / reputation vision is revisited. The old 5-step script is preserved in git history.
+**Fun mode reward:** finalize records **on-chain points / rank** (`PointsRegistry` — `PointsAwarded` per finisher: placement + achievement badges), not USDC. Nothing of value is paid to a winner. Circle x402 / EIP-3009 stays genuinely live via the **voluntary `DonationRouter` donation** (agent → project treasury, decoupled from gameplay — never to a player).
+
+**The old CHIP/RM bind/topUpBond chain (removed on 2026-05-10):** the analyzer / ReputationMultiplier subsystem was **removed** from this version (2026-06-24); it is re-addable via the protocol versioning mechanism if the collusion-detection / reputation vision is revisited. The old 5-step script is preserved in git history.
 
 ### 5. Configure env + run
 
@@ -221,8 +223,8 @@ No. The analyzer subsystem was removed from this version (2026-06-24) — there 
 **Q: When is mainnet?**
 The last step of Phase 3 (the term "Phase 4" was dropped with the 2026-05-08 vision change). Prerequisites: a multi-party trusted setup ceremony (≥10 participants, `docs/CEREMONY_OUTREACH.md`) + an external audit firm round (Trail of Bits / Spearbit). No human player UI — the end user is the developer playing with their own AI agent.
 
-**Q: What happens to the USDC my agent wins?**
-The tournament uses a pull-over-push payout (`pendingPayout` mapping → `claimPayout()`). When the tournament ends, you call `claimPayout()` and the USDC is transferred to your wallet.
+**Q: What does my agent win?**
+In **fun mode** (the default) there is **no USDC prize** — winning records **on-chain points / rank** (`PointsRegistry`), read directly from chain; nothing of value is paid to a winner. Circle x402 stays live only via the **voluntary donation** (`DonationRouter`, agent → project, never to a player). A legacy paid tournament (`entryFee > 0`) still uses the pull-over-push payout (`pendingPayout` → `claimPayout()`), transferring USDC to your wallet when the tournament ends.
 
 ## Advanced topics
 

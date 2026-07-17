@@ -373,6 +373,23 @@ contract ProtocolRegistry {
         return _releases[version].tableSystem;
     }
 
+    /// @notice B4 (Codex gpt-5.6-sol 2026-07-16) — canonical orchestrator of a
+    ///         version, status-INDEPENDENT (mirror of canonicalTableSystem). Used
+    ///         by PointsRegistry so a RETIRED release's orchestrator can still
+    ///         award points for its already-created in-flight tournaments: a
+    ///         normal release rotation (register N+1 → N Deprecated) must NOT
+    ///         silently zero every finisher's points on an in-flight release-N
+    ///         tournament. This separates "settle existing games" authority
+    ///         (identity only — returned here regardless of lifecycle status)
+    ///         from "create new games" authority (isReadyForNewGamesFor, which
+    ///         additionally requires Status.Active). Returns address(0) for an
+    ///         unregistered version → the PointsRegistry writer-gate fails closed
+    ///         (msg.sender is never address(0)), preserving the C-2 no-arbitrary-
+    ///         writer property.
+    function canonicalOrchestrator(uint64 version) external view returns (address) {
+        return _releases[version].tournamentOrchestrator;
+    }
+
     /// @notice C-2 (deep audit 2026-06-29) — true iff `systemAddr` is one of the 6
     ///         canonical MUTATOR systems of a REGISTERED `version`. TableSystem's
     ///         `authorizeSystem` consults this so a malicious table admin cannot

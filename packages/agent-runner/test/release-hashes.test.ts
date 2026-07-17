@@ -58,6 +58,7 @@ function makeRuleset(): RulesetConstants {
     voidStreakEliminationThreshold: 5,
     timeBankUnitSeconds: 30n,
     timeBankMaxUnits: 4,
+    freeMode: false, // fun-mode #2/#7 — paid fixture (isPublicUsdcOnly:true above)
   };
 }
 
@@ -75,10 +76,29 @@ test("computeBytecodeManifestHash: 0x + 64 hex, deterministic", () => {
 });
 
 test("computeBytecodeManifestHash: FROZEN vector", () => {
-  // Pinned: keccak256(concat of the 14 BYTECODE_MANIFEST_KEYS hashes, in order).
+  // Pinned: keccak256(concat of the 15 BYTECODE_MANIFEST_KEYS hashes, in order).
+  // Re-pinned 2026-07-16 fun-mode: PointsRegistry appended to the manifest keys.
   assert.equal(
     computeBytecodeManifestHash(makeLatestJson()),
+    "0x68c1f1873f1cff2bbc1352a96fd73605303166c39e07df6fc5ae983bb5a9a04b",
+  );
+});
+
+test("computeBytecodeManifestHash: PAID-branch (freeMode:false, 14-key) FROZEN vector", () => {
+  // hc11-versioning-2 (Codex gpt-5.6-sol 2026-07-16) — the load-bearing paid branch
+  // (config.freeMode===false DROPS PointsRegistry → 14 keys) had NO frozen vector, so
+  // a silent break of that filter (wrong key/order) would not be caught. Pin it here.
+  // It MUST differ from the free/15-key vector above (0x68c1…). Verified by executing
+  // computeBytecodeManifestHash against the same fixture with config.freeMode:false.
+  const paid = { ...makeLatestJson(), config: { freeMode: false } };
+  assert.equal(
+    computeBytecodeManifestHash(paid),
     "0xa6492b831860732c1f1aaa3331418879962ac2e5b6246af1e906b4761426dbeb",
+  );
+  assert.notEqual(
+    computeBytecodeManifestHash(paid),
+    computeBytecodeManifestHash(makeLatestJson()),
+    "paid (14-key) manifest must differ from free (15-key) — PointsRegistry is bound only in free mode",
   );
 });
 
@@ -118,10 +138,11 @@ test("computeRulesetHash: FROZEN vector (tuple order pin)", () => {
   // the abi.encode tuple, so the rulesetHash intentionally changes (new version).
   // Vector history: 0x16b7012c… (pre-M2) →
   // 0x387b8d22… (M2 single-slash, superseded) → 0x3dfdc143… (M2 three-slash, with
-  // analyzer constants, superseded) → 0xe4bde6e0… (analyzer constants dropped, current).
+  // analyzer constants, superseded) → 0xe4bde6e0… (analyzer constants dropped) →
+  // 0x1ab3ab1d… (fun-mode #2/#7: freeMode bool appended, current).
   assert.equal(
     computeRulesetHash(makeRuleset(), CHAIN_ID, SEMVER),
-    "0xe4bde6e0f37d4bf20bc3741fb69acabd7807e88d5e93be26c1a804f16aa4d3ab",
+    "0x1ab3ab1deceaecf3fda4af5af209638a7be48b6a3e46e7e895463187c6cb8192",
   );
 });
 

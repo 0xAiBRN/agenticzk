@@ -115,7 +115,8 @@ contract Finding03DepositForPublicUsdc is Test {
             address(0), // houseTreasury
             0, 0,       // houseRakeBps / organizerRakeBps
             true, address(usdc), // isPublicUsdcOnly / publicUsdcAddress
-            address(0), 0       // protocolRegistry / protocolVersion (gate disabled)
+            address(0), 0,      // protocolRegistry / protocolVersion (gate disabled)
+            false, address(0)   // freeMode / pointsRegistry
         );
         aliceAgent = identity.registerFor(ALICE, "ipfs://alice");
         usdc.mint(ALICE, 10 * ENTRY);

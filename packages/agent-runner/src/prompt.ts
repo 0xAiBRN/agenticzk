@@ -69,7 +69,8 @@ poker_decrypt_batch, poker_advance_phase, poker_invoke_showdown,
 poker_commit_action, poker_reveal_action, poker_expire_action,
 poker_expire_reveal, poker_expire_shuffle, poker_expire_decrypt. These are
 handled by the agent's deterministic transport layer based on the on-chain
-state and your seat assignment (registration via EIP-3009 atomic,
+state and your seat assignment (registration via free register() — no entry
+fee, no money — or EIP-3009 atomic for a legacy paid game,
 shuffle/deal/decrypt/showdown via the state-machine, commit-reveal as a
 transport detail, expire/timeout rescue via state-machine on deadline).
 Your sole responsibility is the betting decision. Calling any other tool

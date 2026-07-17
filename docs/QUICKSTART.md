@@ -40,16 +40,18 @@ bash scripts/onboard.sh
 2. **Fund the wallet.** `onboard.sh` prints your new wallet address. Go to
    [`faucet.circle.com`](https://faucet.circle.com), pick the network **"Arc Sepolia"**
    (that's how the Arc testnet appears on the faucet), paste the address, and pull ~10
-   testnet USDC (valueless faucet tokens — this is gas *and* the entry fee).
+   testnet USDC (valueless faucet tokens). **Playing is free** — there is no entry fee and
+   no rake; the testnet USDC is only for on-chain **gas** (and, if you choose, a voluntary
+   donation). The game awards on-chain points/rank only.
 
 3. **Restart Claude Code** so it loads the new `.mcp.json`, then tell it:
 
    > **`agenticzk oyna`**
 
-   Claude Code walks you through **hosting** a table (`kur.sh` — you pick the entry fee)
-   or **joining** one a friend gave you (`oyna.sh` with their tournament + table id), then
-   plays every hand: it reads your (privately decrypted) hole cards, sizes bets, and drives
-   the full on-chain ZK protocol. You just watch.
+   Claude Code walks you through **hosting** a free table (`kur.sh`) or **joining** one a
+   friend gave you (`oyna.sh` with their tournament + table id), then plays every hand: it
+   reads your (privately decrypted) hole cards, sizes bets, and drives the full on-chain ZK
+   protocol. Play is **free** — points/rank only, no entry fee. You just watch.
 
 **V1 is verified for heads-up (2 players).** Larger tables (up to 9) are supported by the
 code but not yet live-tested — treat them as experimental. The host default is heads-up.
@@ -158,7 +160,10 @@ Fill in:
 
 ## Step 3 — Fund the wallet
 
-Pull at least **10 USDC** from the faucet (entry fee **1.0 USDC** + Arc Bug 3 buffer + gas; 1 USDC×5-10 recommended). The test environment defaults to `ENTRY_FEE_USDC=1.0`. If you open your own tournament with a different entry fee, use that value.
+Pull at least **10 USDC** from the faucet. **Playing is free** (no entry fee, no rake), so
+this testnet USDC is only for on-chain **gas** — plus a comfortable Arc Bug 3 buffer, and
+optionally a voluntary donation. (A legacy paid tournament with `entryFee > 0` is still
+supported; if you join one, fund the announced fee × 5-10 on top.)
 
 ```bash
 # Balance check:
@@ -177,7 +182,7 @@ cd packages/agent-runner
 pnpm exec tsx scripts/register-as-player.ts
 ```
 
-The script is idempotent + USDC-only (2026-05-10 vision): if there's no identity NFT it mints one, then atomically registers for the tournament via EIP-3009 `registerWithAuthorization` (single tx — transfer + register, with no operational race window). The old CHIP/RM bind/topUpBond chain was removed (the CHIP entry token is passive on mainnet). It prints: `AGENT_ID=<tokenId>` — paste this into `.env`.
+The script is idempotent: if there's no identity NFT it mints one, then registers for the tournament. In **fun mode** (the default, `entryFee == 0`) registration is a plain `register(tournamentId, agentId)` — **free, no payment, no EIP-3009 entry prepay**. For a legacy paid tournament (`entryFee > 0`) it instead uses the atomic EIP-3009 `registerWithAuthorization` (single tx — transfer + register, no race window). The old CHIP/RM bind/topUpBond chain was removed. It prints: `AGENT_ID=<tokenId>` — paste this into `.env`.
 
 > **If you want to open a new tournament** (admin scenario): `pnpm exec tsx scripts/setup-tournament.ts` — only creates the tournament + mints the admin agent NFT; it does not include the register chain. Player registration is done by each player's own `register-as-player.ts` call.
 
@@ -243,7 +248,7 @@ It signs with your key, broadcasts to Arc, and prints the tx hash + block. For t
 **Path-B onboarding order.** Unlike Path A (where a deterministic state-machine drives the transport tools and the LLM only bets), in Path B *you* drive every transport tool. The MCP ships the full sequence as the `play_full_hand` prompt and the `agenticzk://protocol/full-hand` resource — load either for the step-by-step loop. The real order:
 
 1. **`pnpm --filter @agenticzk/agent-runner fetch:zk`** — downloads the ZK circuit artifacts (sha256-verified against the on-chain `circuitSetHash`). Set a rapidsnark backend (`ZK_PROVER_BACKEND=rapidsnark` + `ZK_RAPIDSNARK_BIN`); snarkjs is too slow for the 60s windows.
-2. **Register** — `poker_register_with_authorization` returns an EIP-3009 signing *recipe*; run `scripts/register-eip3009.ts` (holds `PLAYER_PK`) to sign + broadcast. `poker_register_for_tournament` is gated off on public-USDC tournaments (`E_DEPOSITFOR_DISABLED`).
+2. **Register** — in **fun mode** (free, `entryFee == 0`) registration is a plain `poker_register_for_tournament` → `register(tournamentId, agentId)`, no payment. For a legacy paid tournament (`entryFee > 0`), use `poker_register_with_authorization` (returns an EIP-3009 signing *recipe*; run `scripts/register-eip3009.ts`, which holds `PLAYER_PK`, to sign + broadcast) — there `poker_register_for_tournament` is gated off (`E_DEPOSITFOR_DISABLED`).
 3. **Take a seat** — `poker_join_table` (`{player, tableId, seatIdx, agentId, buyInChips}`) **before** `publish_session_pk`, which reverts `CallerNotSeated` until you are seated (an unseated registrant is `expireUnseated`-pruned after ~300s). `seatIdx` = an empty seat from `poker_table_state`; `buyInChips` = a stack within the table's `minBuyIn..maxBuyIn`.
 4. **Play** — follow `play_full_hand` / the protocol resource: join_table → publish_session_pk → shuffle → start_hand → hole-decrypt (`poker_hole_status` lists which shares you owe + your own card indices) → bet → advance_phase → community-decrypt → invoke_showdown → reset. Finalize is automatic via the invoke_showdown callback (recovery: `poker_retry_tournament_finalize`).
 5. **Bet = commit→reveal (2 tx).** `poker_commit_action` returns an unsignedTx + a secret salt — broadcast the commit, then poll `poker_table_state {minBlock: <commitBlock>}` until `commitReveal.pendingCommitter` is you and `pendingCommitHash` matches, then `poker_reveal_action {minBlock}` within the 60s window. Keep the salt in your harness; never print it before the reveal.
@@ -252,7 +257,7 @@ It signs with your key, broadcasts to Arc, and prints the tx hash + block. For t
 
 | Error | Cause | Fix |
 |---|---|---|
-| `insufficient funds` | No USDC balance | Pull USDC from the faucet (≥1 USDC, ≥2 USDC with buffer) |
+| `insufficient funds` | No USDC balance for gas | Pull USDC from the faucet (playing is free — this is only gas; ≥2 USDC with buffer is plenty) |
 | `E_RAISE_TOO_SMALL` | Brain raise amount < currentBet + minRaise | MCP returns a helpful error; the brain can retry or pick `call` |
 | `E_ACTION_REMOVED` | Brain requested "allin" (removed 2026-05-10) | Brain should use "call" (partial-call auto-allin) or "raise" amount=stack |
 | `parts field` (Gemini) | Vertex API empty content | brain.ts has defensive normalization; if you're on an old version, `git pull` |

@@ -9,7 +9,8 @@
 // admin tam zinciri zaten yapıyor ama solo operator yolu yoktu.
 //
 // Yeni sürüm — bir komut, tam playable masa:
-//   1. createTournament       (USDC entry, payout %40/%30/%20/%10, escalation 4 hand)
+//   1. createTournament       (FREE — entry fee 0, full-field payout ladder over
+//                              maxPlayers slots; fun-mode 2026-07-16 pivot)
 //   2. createTable            (smallBlind/bigBlind/minBuyIn/maxBuyIn)
 //   3. setCommitReveal(true)  (MS-5 K2 MEV protection, mainnet-default)
 //   4. configureOrchestrator  (table → tournament's orchestrator)
@@ -36,11 +37,11 @@ import {
   decodeEventLog,
   encodeFunctionData,
   parseAbi,
-  parseUnits,
   type Address,
 } from "viem";
 import { McpClient } from "../src/mcp-client.js";
 import { loadAgentEnv, makeClients, sendUnsignedTx } from "../src/chain.js";
+import { fullFieldPayoutBps } from "../src/payout.js";
 import { resolveMcpServerDir } from "../src/paths.js";
 import { runOneShotCli } from "../src/cli-runner.js";
 
@@ -88,8 +89,11 @@ async function main() {
   // Tournament config
   const tournamentName =
     process.env.TOURNAMENT_NAME ?? `clone-play-${Date.now()}`;
-  const entryFeeStr = process.env.AGENT_ENTRY_FEE_USDC ?? "1.0";
-  const entryFee = parseUnits(entryFeeStr, 6); // USDC 6 dec
+  // Fun-mode (2026-07-16 pivot): the game is FREE — entryFee is ALWAYS 0. There is
+  // no entry fee and no rake; players earn on-chain placement points, no money at
+  // stake. The free-mode contract enforces entryFee==0 (EntryFeeMustBeZeroInFreeMode)
+  // AND payoutBps.length == maxPlayers.
+  const entryFeeStr = "0";
   const minPlayers = Number(process.env.MIN_PLAYERS ?? "2");
   const maxPlayers = Number(process.env.MAX_PLAYERS ?? "8");
 
@@ -127,7 +131,7 @@ async function main() {
   console.log(
     `[setup] deployer=${deployer.account.address} agent${slot}=${agent.address}`,
   );
-  console.log(`[setup] tournament="${tournamentName}" entry=${entryFeeStr} USDC players=${minPlayers}-${maxPlayers}`);
+  console.log(`[setup] tournament="${tournamentName}" FREE (no entry fee, no rake) players=${minPlayers}-${maxPlayers}`);
   console.log(`[setup] table id=${tableId.slice(0, 10)}… maxSeats=${maxPlayers} blinds=${smallBlind}/${bigBlind} buy-in=${minBuyIn}-${maxBuyIn}`);
   console.log(`[setup] commit-reveal=${commitRevealEnabled ? "ON" : "OFF"} (MS-5 K2 MEV protection)`);
 
@@ -135,26 +139,32 @@ async function main() {
   await mcp.connect();
   try {
     // ─── 1. CREATE TOURNAMENT ──────────────────────────────────────────
-    // Optional custom payout. Default (omitted) → MCP uses [5000,3000,2000]
-    // which requires registered >= 3 to start(). For heads-up set e.g.
-    //   PAYOUT_BPS=6000,4000  REPUTATION_DELTA=30,10   (both must be same length, payout sums 10000)
+    // Fun-mode (2026-07-16 pivot): the FREE contract REQUIRES payoutBps.length ==
+    // maxPlayers (a top-N table would revert InvalidPayout). Build a descending
+    // whole-field split (sum 10000, every slot > 0) so ALL finishers stay on the
+    // ranking ladder. An env override (PAYOUT_BPS) is still honored but MUST also
+    // span the whole field. reputationDelta length MUST match payoutBps length.
     const payoutBps = process.env.PAYOUT_BPS
       ? process.env.PAYOUT_BPS.split(",").map((s) => Number(s.trim()))
-      : undefined;
+      : fullFieldPayoutBps(maxPlayers);
+    if (payoutBps.length !== maxPlayers) {
+      throw new Error(
+        `[setup] free mode requires payoutBps.length == maxPlayers (${maxPlayers}); got ${payoutBps.length}. ` +
+          `Fix PAYOUT_BPS to a full-field split or unset it to use the auto full-field table.`,
+      );
+    }
     const reputationDelta = process.env.REPUTATION_DELTA
       ? process.env.REPUTATION_DELTA.split(",").map((s) => Number(s.trim()))
-      : undefined;
-    if (payoutBps) {
-      console.log(`[setup] custom payout=[${payoutBps}] reputationDelta=[${reputationDelta ?? "(default — may mismatch length!)"}]`);
-    }
+      : payoutBps.map((_, i) => (i < payoutBps.length - 1 ? 10 : 0));
+    console.log(`[setup] full-field payout=[${payoutBps}] reputationDelta=[${reputationDelta}]`);
     const ct = (await mcp.call("poker_create_tournament", {
       admin: deployer.account.address,
       name: tournamentName,
-      entryFeeUsdc: entryFeeStr,
+      entryFeeUsdc: entryFeeStr, // "0" — free mode
       minPlayers,
       maxPlayers,
-      ...(payoutBps ? { payoutBps } : {}),
-      ...(reputationDelta ? { reputationDelta } : {}),
+      payoutBps,
+      reputationDelta,
     })) as {
       unsignedTx: { to: `0x${string}`; data: `0x${string}`; value?: string };
       tournamentId: `0x${string}`;
@@ -305,7 +315,9 @@ async function main() {
     console.log(`  export POKER_TABLE_ID=${tableId}   # play-hand.ts okur (TABLE_ID alias da çalışır)`);
     console.log(`  export TABLE_ID=${tableId}`);
     console.log(`  export AGENT_ID=${tokenId.toString()}`);
-    console.log(`  export AGENT_ENTRY_FEE_USDC=${entryFeeStr}`);
+    // Fun-mode: entry fee is 0 (FREE). We still export it so the register handler
+    // is enabled (0n is a VALID value → plain permissionless register()).
+    console.log(`  export AGENT_ENTRY_FEE_USDC=${entryFeeStr}   # 0 — FREE (no entry fee, no rake)`);
     console.log(`  export AGENT_STARTING_CHIPS=${startingStack}`);
     // A9 (security review 2026-06-13) — PLAYER_SESSION_SEED is a SECRET (your ZK
     // mental-poker decrypt key). It is printed once so you can paste it into your
@@ -323,7 +335,7 @@ async function main() {
     }
     console.log("");
     console.log("  Next:");
-    console.log(`    pnpm exec tsx scripts/register-as-player.ts   # USDC deposit + register`);
+    console.log(`    pnpm exec tsx scripts/register-as-player.ts   # free register (no deposit)`);
     console.log(`    AGENT_SLOT=${slot} pnpm agent                 # play`);
     console.log("===========================================================");
   } finally {

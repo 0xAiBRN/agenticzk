@@ -63,6 +63,9 @@ const ORCH_ABI = parseAbi([
   "function tournamentOf(bytes32) view returns (address creator, address token, uint256 entryFee, uint8 minPlayers, uint8 maxPlayers, uint8 registered, uint8 phase, uint64 registrationDeadline)",
   "function isOwnerRegistered(bytes32, address) view returns (bool)",
   "function registerWithAuthorization(bytes32 tournamentId, uint256 agentId, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, uint8 v, bytes32 r, bytes32 s) external",
+  // Fun-mode (2026-07-16 pivot): FREE tournament (entryFee==0) → plain
+  // permissionless register (no EIP-3009, no USDC).
+  "function register(bytes32 tournamentId, uint256 agentId) external",
 ]);
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -109,30 +112,43 @@ async function main() {
   if (registered >= maxPlayers) {
     throw new Error(`Tournament dolu (${registered}/${maxPlayers}).`);
   }
-  const tokenIsUsdc = tokenAddr.toLowerCase() === USDC.toLowerCase();
-  if (!tokenIsUsdc) {
-    throw new Error(
-      `Tournament token ${tokenAddr} ≠ USDC (${USDC}). 2026-05-10 vision'da tek entry token = USDC; CHIP/diğer entry token desteği kaldırıldı.`,
-    );
+  // Fun-mode (2026-07-16 pivot): FREE tournament (entryFee==0) → hiçbir token
+  // hareket etmez, o yüzden USDC-token assert + bakiye preflight ATLANIR. Paralı
+  // (legacy entryFee>0) yolda token==USDC + bakiye kontrolü korunur (entryFee==0n
+  // dallanması).
+  const freeMode = entryFee === 0n;
+  if (!freeMode) {
+    const tokenIsUsdc = tokenAddr.toLowerCase() === USDC.toLowerCase();
+    if (!tokenIsUsdc) {
+      throw new Error(
+        `Tournament token ${tokenAddr} ≠ USDC (${USDC}). 2026-05-10 vision'da tek entry token = USDC; CHIP/diğer entry token desteği kaldırıldı.`,
+      );
+    }
+    console.log(`  tournament token: ${tokenAddr} (USDC)`);
+    console.log(`  entry fee       : ${entryFee} units (6 dec)`);
+  } else {
+    console.log(`  entry fee       : FREE (0) — bedava oyun, para yok`);
   }
-  console.log(`  tournament token: ${tokenAddr} (USDC)`);
-  console.log(`  entry fee       : ${entryFee} units (6 dec)`);
   console.log(`  registered      : ${registered}/${maxPlayers}`);
   console.log("");
 
-  // ── 1. USDC balance preflight ──────────────────────────────────────────
-  const balUsdc = (await publicClient.readContract({
-    address: USDC,
-    abi: USDC_ABI,
-    functionName: "balanceOf",
-    args: [me],
-  })) as bigint;
-  if (balUsdc < entryFee) {
-    throw new Error(
-      `USDC bakiye ${balUsdc} < entry fee ${entryFee}. Faucet'ten USDC çek (https://faucet.circle.com).`,
-    );
+  // ── 1. USDC balance preflight (yalnız paralı yol) ──────────────────────
+  if (!freeMode) {
+    const balUsdc = (await publicClient.readContract({
+      address: USDC,
+      abi: USDC_ABI,
+      functionName: "balanceOf",
+      args: [me],
+    })) as bigint;
+    if (balUsdc < entryFee) {
+      throw new Error(
+        `USDC bakiye ${balUsdc} < entry fee ${entryFee}. Faucet'ten USDC çek (https://faucet.circle.com).`,
+      );
+    }
+    console.log(`[preflight] USDC bakiye ${balUsdc} ≥ entry fee ${entryFee} ✓`);
+  } else {
+    console.log(`[preflight] USDC preflight atlandı (free mode — giriş ücreti yok)`);
   }
-  console.log(`[preflight] USDC bakiye ${balUsdc} ≥ entry fee ${entryFee} ✓`);
   console.log("");
 
   // ── 2. Identity NFT — Arc resmi ERC-8004 IdentityRegistry ──────────────
@@ -195,6 +211,22 @@ async function main() {
   })) as boolean;
   if (alreadyRegistered) {
     console.log(`[2/2] Bu cüzdan tournament'a zaten kayıtlı — atlandı`);
+  } else if (freeMode) {
+    // Fun-mode (2026-07-16 pivot): FREE tournament → düz permissionless register,
+    // EIP-3009 imza YOK, USDC hareketi YOK.
+    console.log(`[2/2] Tournament register — free mode (düz register, giriş ücreti yok)`);
+    const txR = await walletClient.sendTransaction({
+      to: ORCH,
+      data: encodeFunctionData({
+        abi: ORCH_ABI,
+        functionName: "register",
+        args: [TOURNAMENT_ID, agentId],
+      }),
+      gas: 300_000n,
+    });
+    const rR = await publicClient.waitForTransactionReceipt({ hash: txR });
+    if (rR.status !== "success") throw new Error(`register revert: ${txR}`);
+    console.log(`      ✓ register tx=${txR} gas=${rR.gasUsed}`);
   } else {
     console.log(`[2/2] Tournament register — USDC EIP-3009 atomik path`);
     // Runtime domain read — Arc canlı USDC `name()="USDC"`, `version()="2"`.

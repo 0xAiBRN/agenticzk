@@ -502,6 +502,57 @@ export async function verifyAgainstRegistry(args: VerifyArgs): Promise<FullActiv
           `constant). Refusing to play against an unverified ruleset.`,
       );
     }
+    // B1 (Codex gpt-5.6-sol 2026-07-16) — freeMode COHERENCE. The bytecodeManifestHash
+    // key set (whether PointsRegistry is bound) is chosen from the committed
+    // latest.json.config.freeMode, whereas rulesetHash binds the LIVE
+    // orchestrator.freeMode (rc.freeMode, just read above). A mismatch means the
+    // manifest's membership is decoupled from the deployed contract (a free-mode
+    // orchestrator shipping a paid-shaped manifest that OMITS the PointsRegistry, so a
+    // swapped ladder would be unbound). Refuse to boot against it. (doctor additionally
+    // verifies orchestrator.pointsRegistry() identity — the operator gate.)
+    if (args.committedLatestJson) {
+      const liveFree = (rc as { freeMode?: boolean }).freeMode;
+      const cfg = (args.committedLatestJson as { config?: { freeMode?: boolean } })?.config;
+      const localFree = cfg?.freeMode !== false; // absent/true ⇒ free
+      if (liveFree !== undefined && liveFree !== localFree) {
+        throw new Error(
+          `[registry-verify] freeMode COHERENCE MISMATCH: live orchestrator.freeMode=${liveFree} ` +
+            `≠ committed latest.json.config.freeMode=${cfg?.freeMode}. The bytecode manifest's ` +
+            `membership is decoupled from the deployed contract (B1). Refusing to play.`,
+        );
+      }
+      // B1 round-2 (Codex gpt-5.6-sol 2026-07-17) — the agent ALSO verifies the live
+      // PointsRegistry identity + version binding at boot (must not trust that the
+      // operator ran doctor). Runs only in free mode with a manifest ladder address
+      // present (skips generic/non-free fixtures). A ladder bound to the wrong
+      // (registry, version) passes bytecode checks yet rejects every award → silent zero.
+      const manPR = (args.committedLatestJson as { contracts?: { POKER_POINTS_REGISTRY?: string } })?.contracts?.POKER_POINTS_REGISTRY;
+      if (liveFree && manPR && /^0x[a-fA-F0-9]{40}$/.test(manPR) && args.rulesetReader && args.rulesetAddrs) {
+        const reader = args.rulesetReader as { readContract: (a: unknown) => Promise<unknown> };
+        const orch = args.rulesetAddrs.tournamentOrchestrator;
+        const IMM = [
+          { type: "function", name: "pointsRegistry", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+          { type: "function", name: "protocolVersion", stateMutability: "view", inputs: [], outputs: [{ type: "uint64" }] },
+        ];
+        const livePR = (await reader.readContract({ address: orch, abi: IMM, functionName: "pointsRegistry" })) as string;
+        if (livePR.toLowerCase() !== manPR.toLowerCase()) {
+          throw new Error(
+            `[registry-verify] pointsRegistry IDENTITY MISMATCH: live orchestrator.pointsRegistry()=${livePR} ` +
+              `≠ committed POKER_POINTS_REGISTRY=${manPR} (B1). Refusing to play.`,
+          );
+        }
+        const [prVer, orchVer] = await Promise.all([
+          reader.readContract({ address: livePR as `0x${string}`, abi: IMM, functionName: "protocolVersion" }) as Promise<bigint>,
+          reader.readContract({ address: orch, abi: IMM, functionName: "protocolVersion" }) as Promise<bigint>,
+        ]);
+        if (prVer !== orchVer) {
+          throw new Error(
+            `[registry-verify] PointsRegistry bound to the WRONG version (${prVer} != orchestrator ${orchVer}) — ` +
+              `every fun-mode award would revert at the canonical-writer gate → silent zero (B1). Refusing to play.`,
+          );
+        }
+      }
+    }
     // Codex conditional-GO #4 (HC#9 no-paper-claims) — record that the rulesetHash
     // was ACTUALLY recomputed + matched this boot. The fee-disclosure preflight must
     // only claim "bound via rulesetHash (verified at boot)" when this ran; in

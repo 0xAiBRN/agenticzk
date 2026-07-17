@@ -12,6 +12,13 @@
 // when the fee policy cannot even be read (you should never fund a deployment whose
 // rake you can't read). This module is that preflight — pure formatter + a thin
 // reader, so the formatting is unit-testable without a chain.
+//
+// Fun-mode (2026-07-16 pivot): when the tournament is FREE (entryFee==0 AND
+// totalRakeBps==0) there is nothing to authorize — the formatter emits a FREE
+// disclosure ("no entry fee, no rake; you earn on-chain placement points, no money
+// at stake") instead of the paid rake/prize-pool wording. The fail-closed read
+// behavior is unchanged (a deployment whose rake is UNREADABLE still throws in
+// public mode — free mode is a read RESULT of rake==0, not a reason to skip the read).
 
 import { type Address } from "viem";
 
@@ -47,6 +54,23 @@ function bpsPct(bps: bigint): string {
 
 /** Pure human-readable disclosure line. */
 export function formatFeeDisclosure(d: FeeDisclosure): string {
+  // Fun-mode (2026-07-16 pivot): a FREE tournament has entryFee==0 AND zero total
+  // rake — no money is ever at stake, so the paid rake/prize-pool wording would be
+  // false. Emit a FREE disclosure instead. `entryFee === 0n` (not `undefined`) is
+  // the free signal — undefined still means "AGENT_ENTRY_FEE_USDC enforced by the
+  // paid contract". The boundClause still surfaces whether the ruleset (which now
+  // pins rake==0) was rulesetHash-verified at boot.
+  if (d.entryFee === 0n && d.totalRakeBps === 0n) {
+    const boundClause = d.rulesetVerified
+      ? "bound to the audited release via rulesetHash (verified at boot)"
+      : "NOT rulesetHash-verified this boot (no registry / unverified deploy)";
+    return (
+      `FEE DISCLOSURE — FREE — no entry fee, no rake; you earn on-chain placement ` +
+      `points, no money at stake. Fee constants ${boundClause}` +
+      (d.semver ? ` — release ${d.semver}` : "") +
+      "."
+    );
+  }
   const entry =
     d.entryFee !== undefined
       ? usdc6(d.entryFee)

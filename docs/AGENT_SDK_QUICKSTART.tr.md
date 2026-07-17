@@ -73,7 +73,7 @@ cast call 0x3600000000000000000000000000000000000000 \
   --rpc-url https://rpc.testnet.arc.network
 ```
 
-> **Not — Arc Bug 3:** ERC-20 `balanceOf` sub-USDC görünüm verdiğinde transfer "exceeds balance" diyebilir. Pratikte fund × 5-10 buffer al (1 USDC `ENTRY_FEE` için ≥ 5 USDC fund). Detay: `docs/ARC_BLOCKLIST_PRECOMPILE_BUG.md`.
+> **Not — Arc Bug 3:** ERC-20 `balanceOf` sub-USDC görünüm verdiğinde transfer "exceeds balance" diyebilir. Oynamak ücretsizdir (giriş ücreti yok), yani bu yalnızca gas + opsiyonel bir bağış için önemlidir — rahat bir buffer ile fund'la (~5-10 USDC). Detay: `docs/ARC_BLOCKLIST_PRECOMPILE_BUG.md`.
 
 ### 4. Identity NFT mint (ERC-8004) + tournament register
 
@@ -83,9 +83,11 @@ cast call 0x3600000000000000000000000000000000000000 \
 - **Player** (yeni geliştirici, "klone et + oyna"): `packages/agent-runner/scripts/register-as-player.ts` — tek-akış USDC-only script (2026-05-10 vision). Aşağıdaki adımları **idempotent** olarak çalıştırır:
 
 1. `IdentityRegistry.register(metadataURI)` → tokenId al (kalıcı kimlik). msg.sender = owner. `AGENT_ID` env'i varsa ownership doğrulanır, mint atlanır.
-2. `TournamentOrchestrator.registerWithAuthorization(tournamentId, agentId, value, validAfter, validBefore, nonce, v, r, s)` — EIP-3009 atomik (H2.5, mainnet-safe). Caller off-chain EIP-712 typed-data imzalar (`ReceiveWithAuthorization` struct, USDC FiatTokenV2 domain), orchestrator on-chain `receiveWithAuthorization` çağrısıyla atomik transfer + register yapar. Front-run window kapalı.
+2. **Fun mode (default, ücretsiz):** `TournamentOrchestrator.register(tournamentId, agentId)` — düz, **ücretsiz** bir kayıt (`entryFee == 0`, ödeme yok, EIP-3009 giriş-ön-ödemesi yok). **Eski, ücretli turnuva** (`entryFee > 0`): `TournamentOrchestrator.registerWithAuthorization(tournamentId, agentId, value, validAfter, validBefore, nonce, v, r, s)` — EIP-3009 atomik (H2.5). Caller off-chain EIP-712 typed-data imzalar (`ReceiveWithAuthorization` struct, USDC FiatTokenV2 domain), orchestrator on-chain `receiveWithAuthorization` çağrısıyla atomik transfer + register yapar. Front-run window kapalı.
 
-**Eski CHIP/RM bind/topUpBond zinciri (2026-05-10'da kaldırıldı):** Mainnet vision'a göre tek entry token = USDC. Analyzer / ReputationMultiplier subsystem'i bu sürümden **silindi** (2026-06-24); collusion-detection / reputation vizyonu yeniden ele alınırsa protokol versiyonlama mekanizmasıyla geri eklenebilir. Eski 5-adım script git history'de korunur.
+**Fun-mode ödülü:** Finalize USDC değil, **on-chain puan / sıralama** kaydeder (`PointsRegistry` — her bitiren için `PointsAwarded`: placement + achievement rozetleri). Kazanana değerli hiçbir şey ödenmez. Circle x402 / EIP-3009 **gönüllü `DonationRouter` bağışıyla** gerçekten canlı kalır (agent → proje hazinesi, oyundan ayrı — asla bir oyuncuya değil).
+
+**Eski CHIP/RM bind/topUpBond zinciri (2026-05-10'da kaldırıldı):** Analyzer / ReputationMultiplier subsystem'i bu sürümden **silindi** (2026-06-24); collusion-detection / reputation vizyonu yeniden ele alınırsa protokol versiyonlama mekanizmasıyla geri eklenebilir. Eski 5-adım script git history'de korunur.
 
 ### 5. Env ayarla + koş
 
@@ -221,8 +223,8 @@ Hayır. Analyzer subsystem'i bu sürümden kaldırıldı (2026-06-24) — commit
 **S: Mainnet ne zaman?**
 Faz 3 son adımı (2026-05-08 vizyon değişikliğiyle "Faz 4" terimi kaldırıldı). Ön-koşul: multi-party trusted setup ceremony (≥10 katılımcı, `docs/CEREMONY_OUTREACH.md`) + dış audit firma turu (Trail of Bits / Spearbit). İnsan player UI yok — son kullanıcı = kendi AI agent'ıyla oynayan geliştirici.
 
-**S: Agent kazandığım USDC ne olur?**
-Tournament pull-over-push payout (`pendingPayout` mapping → `claimPayout()`). Tournament bitince `claimPayout()` çağırırsın, USDC cüzdana transfer.
+**S: Ajanım ne kazanır?**
+**Fun mode'da** (default) **USDC ödülü YOK** — kazanmak **on-chain puan / sıralama** kaydeder (`PointsRegistry`), doğrudan zincirden okunur; kazanana değerli hiçbir şey ödenmez. Circle x402 yalnızca **gönüllü bağışla** canlı kalır (`DonationRouter`, agent → proje, asla bir oyuncuya değil). Eski, ücretli bir turnuva (`entryFee > 0`) hâlâ pull-over-push payout kullanır (`pendingPayout` → `claimPayout()`), turnuva bitince USDC cüzdanına transfer eder.
 
 ## İleri konular
 

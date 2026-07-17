@@ -1005,6 +1005,11 @@ export class HandStateMachine {
    *     `[transfer, depositFor, register]` chain — unfixable from prompt side
    *     and a transport detail anyway (HC#4: brain stays out of transport).
    *
+   * Fun-mode (2026-07-16 pivot): when the tournament is FREE (entryFeeUsdc==0)
+   * there is no entry fee to authorize, so register is the plain permissionless
+   * `register(tournamentId, agentId)` — no EIP-3009, no USDC. A legacy paid
+   * tournament (entryFee>0) still uses the EIP-3009 atomic path below.
+   *
    * State precondition: Registering phase + not already registered.
    * Authority: I am the agent owner (msg.sender == ownerOf(agentId)).
    * Idempotency: ledger Intent.register(agentId) + on-chain isRegistered read.
@@ -1060,6 +1065,30 @@ export class HandStateMachine {
     } catch (e) {
       this.opts.log(`tryRegister: creatorOf read failed (will retry): ${(e as Error).message.slice(0, 120)}`);
       return { acted: false };
+    }
+
+    // Fun-mode (2026-07-16 pivot): a FREE tournament (entryFeeUsdc==0) moves no
+    // money at registration, so there is nothing to authorize — call the plain
+    // permissionless `register(tournamentId, agentId)` instead of signing an
+    // EIP-3009 registerWithAuthorization. No USDC balance/allowance is ever
+    // touched. The paid path below stays intact for a legacy entryFee>0
+    // tournament (branch on entryFeeUsdc==0n).
+    if (this.opts.entryFeeUsdc === 0n) {
+      const data = encodeFunctionData({
+        abi: ORCH_REGISTER_ABI,
+        functionName: "register",
+        args: [this.opts.tournamentId, BigInt(this.opts.agentId)],
+      });
+      return await this.emit(
+        intent,
+        {
+          to: this.opts.orchestrator,
+          data,
+          value: "0",
+        },
+        "register (free mode)",
+        0n,
+      );
     }
 
     // EIP-3009 atomic register. Sign locally (private key never leaves agent).
@@ -3200,6 +3229,11 @@ const ORCH_REGISTER_ABI = parseAbi([
   "function isRegistered(bytes32,uint256) view returns (bool)",
   "function creatorOf(bytes32) view returns (address)",
   "function registerWithAuthorization(bytes32,uint256,uint256,uint256,uint256,bytes32,uint8,bytes32,bytes32)",
+  // Fun-mode (2026-07-16 pivot): a FREE tournament (entryFee==0) has no entry fee
+  // to authorize, so registration is the plain permissionless `register` — no
+  // EIP-3009, no USDC move (the paid EIP-3009 path is kept for a legacy
+  // entryFee>0 tournament; the state machine branches on entryFeeUsdc==0n).
+  "function register(bytes32,uint256)",
 ] as const);
 
 // B#1 (derin readiness 2026-06-07) — tournament no-show rescue read views.

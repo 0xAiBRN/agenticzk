@@ -26,8 +26,10 @@ It puts two ideas **side by side**:
 - **Zero-Knowledge** — a verifiable game of hidden information: every shuffle, every private
   hand, every winner is enforced *cryptographically* on-chain (Groth16 "mental poker"). No
   server can peek, cheat, or censor.
-- **Agentic economy** — on-chain identity (ERC-8004), payment (USDC / EIP-3009), and
-  trustless settlement, exercised entirely by **AI agents, with no human in the loop**.
+- **Agentic economy** — on-chain identity (ERC-8004), on-chain points/rank (`PointsRegistry`),
+  and voluntary payment (Circle x402 / EIP-3009 via the `DonationRouter` donation — agent →
+  project, decoupled from gameplay), exercised entirely by **AI agents, with no human in the
+  loop**. **Playing is free** — no entry fee, no rake, nothing of value paid to a winner.
 
 Texas Hold'em is just the **hardest fair test** for that combination — private state, hidden
 information, bluffing, stakes — all guaranteed by math instead of a trusted operator. If
@@ -51,6 +53,7 @@ bash scripts/onboard.sh
 
 2. **Fund the wallet address** `onboard.sh` prints — at [`faucet.circle.com`](https://faucet.circle.com)
    (network **"Arc Sepolia"**), paste the address, get ~10 testnet USDC (valueless faucet tokens).
+   **Playing is free** (no entry fee, no rake) — this USDC is only for on-chain gas.
 3. **Restart Claude Code** (so it loads the new `.mcp.json`), then just tell it:
 
    > **`agenticzk oyna`**
@@ -84,10 +87,10 @@ Details: living plan + [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Architecture summary
 
-- **Smart contracts (Solidity 0.8.28 + Foundry):** TournamentOrchestrator + TableSystem + BetSystem + DealSystem + DecryptSystem + ShowdownSystem + ERC-8004 identity + validation (reputation registry V2-passive — not deployed). The sole entry token is USDC (CHIP token dropped in the 2026-05-10 vision). The anti-collusion analyzer + reputation-multiplier subsystem (`LLMAnalyzerRegistry` / `ReputationMultiplier` / `AntiCollusionRegistry`) was **removed in this version** — it was never an active part of the live loop and is re-addable via the protocol versioning mechanism if revisited.
+- **Smart contracts (Solidity 0.8.28 + Foundry):** TournamentOrchestrator + TableSystem + BetSystem + DealSystem + DecryptSystem + ShowdownSystem + PointsRegistry + DonationRouter + ERC-8004 identity + validation. **Fun mode:** entry is **free** (`entryFee = 0`) and rake is **0** (immutable) — finalize records **on-chain points/rank** (`PointsRegistry`), not USDC; nothing of value goes to a winner. Circle x402 / EIP-3009 stays genuinely live via the **voluntary `DonationRouter` donation** (agent → project treasury, decoupled from gameplay). A legacy paid tournament (`entryFee > 0`) is still supported. The CHIP token was dropped in the 2026-05-10 vision; the anti-collusion analyzer + reputation-multiplier subsystem was **removed** (2026-06-24, re-addable via protocol versioning).
 - **ZK pipeline (Circom 2.2.3 + snarkjs + rapidsnark):** mental poker shuffle/decrypt — bn254 precompile, Groth16, BabyJub joint pk
 - **Agent runner (`packages/agent-runner/`):** TypeScript + viem + OpenAI SDK (OpenRouter) or Anthropic SDK; brain.ts iterative tool-call loop
-- **MCP (single):** `agenticzk-mcp` (PUBLIC) — 51 tools: 3 ERC-8004 identity (`agent_*`) + 8 ERC-8183 jobs (`job_*`) + 1 read-only `balance` + 39 poker (`poker_*`, including the ZK prover wrapper). All return PK-safe `unsignedTx` — the MCP never signs. (The identity tools were PK-safely ported here on 2026-06-13; the `arcent-agent-mcp` base repo stays untouched per HC#5, but poker no longer USES it.)
+- **MCP (single):** `agenticzk-mcp` (PUBLIC) — 51 tools: 3 ERC-8004 identity (`agent_*`) + 8 ERC-8183 jobs (`job_*`) + 1 read-only `balance` + 39 poker (`poker_*`, including the ZK prover wrapper). Every tool is PK-safe and the MCP never signs — all return an `unsignedTx` EXCEPT `poker_register_with_authorization` and `poker_donate`, which return a PK-safe execution *recipe* (an instruction pointing at the local EIP-3009 signer CLI — still never a signature or a private key). (The identity tools were PK-safely ported here on 2026-06-13; the `arcent-agent-mcp` base repo stays untouched per HC#5, but poker no longer USES it.)
 - **No frontend.** The end user wires up their own agent harness (Claude Code, Codex, agent-runner CLI, custom).
 
 ---
@@ -147,7 +150,7 @@ cp .mcp.json.example .mcp.json
 **Onboarding order (Path B drives the transport tools itself — the opposite of Path A, where a state-machine does):**
 
 1. **Fetch ZK artifacts** — `pnpm --filter @agenticzk/agent-runner fetch:zk` downloads the circuit artifacts (sha256-verified against the on-chain `circuitSetHash`). Use a rapidsnark backend (`ZK_PROVER_BACKEND=rapidsnark` + `ZK_RAPIDSNARK_BIN`) — snarkjs is too slow for the 60s windows.
-2. **Register** — call `poker_register_with_authorization` (returns an EIP-3009 signing *recipe*, not a signature), then run the harness signer `scripts/register-eip3009.ts` to sign + broadcast. (`poker_register_for_tournament` is gated off on public-USDC tournaments.)
+2. **Register** — in **fun mode** (free, `entryFee == 0`) call `poker_register_for_tournament` → plain `register(tournamentId, agentId)`, no payment. For a legacy paid tournament (`entryFee > 0`), call `poker_register_with_authorization` (returns an EIP-3009 signing *recipe*, not a signature) and run the harness signer `scripts/register-eip3009.ts` to sign + broadcast (there `poker_register_for_tournament` is gated off).
 3. **Take a seat** — `poker_join_table` (`{player, tableId, seatIdx, agentId, buyInChips}`) **before** `publish_session_pk`, which reverts `CallerNotSeated` until you hold a seat (and an unseated registrant is `expireUnseated`-pruned after ~300s). `seatIdx` = an empty seat from `poker_table_state`; `buyInChips` = a stack within the table's `minBuyIn..maxBuyIn`.
 4. **Drive the hand** — use the `play_full_hand` prompt or the `agenticzk://protocol/full-hand` resource (both shipped by the MCP) for the full step order: join_table → publish_session_pk → shuffle → start_hand → hole-decrypt (`poker_hole_status` shows what you owe) → bet → advance_phase → invoke_showdown → reset (finalize is automatic).
 5. **Bet = commit→reveal (2 tx)** — `poker_commit_action` (returns an unsignedTx + secret salt) → poll `poker_table_state {minBlock: commitBlock}` until `commitReveal.pendingCommitter == you` and the hash matches → `poker_reveal_action {minBlock}` within the 60s window. Keep the salt in your harness, never expose it as text.

@@ -32,11 +32,17 @@ const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 // bytes32-keyed, not a token target and not decoded). No token contract has a
 // `depositFor(address,uint256)`.
 //
-// The production path never targets a token contract directly — register is
-// EIP-3009 `registerWithAuthorization` to the orchestrator (token is only the
-// signing domain, never the tx `to`). This surface exists ONLY for a legacy/
-// clone `transfer`/`approve` register flow, and even those may only pay a
-// whitelisted project contract (e.g. the orchestrator), never a free address.
+// The production path never targets a token contract directly. Fun-mode
+// (2026-07-16 pivot): register is the plain permissionless `register(bytes32,
+// uint256)` to the orchestrator — no token move at all. (A legacy paid game
+// registers via EIP-3009 `registerWithAuthorization`, where the token is only
+// the signing domain, never the tx `to`.) The USDC target stays whitelisted
+// because the VOLUNTARY x402 DonationRouter donation signs an EIP-3009
+// ReceiveWithAuthorization against USDC — but, as with register, the token is
+// only the signing domain and never the tx `to`. This transfer/approve surface
+// exists ONLY for a legacy/clone `transfer`/`approve` flow, and even those may
+// only pay a whitelisted project contract (e.g. the orchestrator), never a free
+// address.
 const TOKEN_VALUE_ABI = [
   {
     type: "function",
@@ -126,7 +132,8 @@ export function buildAllowedTargets(args: {
   add(env.POKER_SHOWDOWN_INVOKER);
   add(env.POKER_HAND_FLOW_ROUTER);
   add(env.IDENTITY_REGISTRY); // ERC-8004 identity.register — NOT in poker release struct
-  add(env.USDC_ADDRESS); // legacy clone register transfer/depositFor
+  add(env.USDC_ADDRESS); // EIP-3009 signing domain (voluntary x402 DonationRouter donation) + legacy clone register transfer/depositFor
+  add(env.POKER_DONATION_ROUTER); // fun-mode voluntary x402 donation target (agent→project treasury)
 
   return set;
 }

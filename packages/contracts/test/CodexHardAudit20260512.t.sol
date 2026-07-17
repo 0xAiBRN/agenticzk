@@ -85,7 +85,9 @@ contract CodexHardAudit20260512Test is Test {
             false,
             address(0),
             address(0),
-            0
+            0,
+            false,
+            address(0)
         );
         stubTable = new AuditTableStub();
 

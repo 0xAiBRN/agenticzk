@@ -39,21 +39,33 @@ AgenticZK because the contribution is the **Agentic + ZK + on-chain framework** 
 demo game mechanics are Texas Hold'em, and we state that plainly. The value is the
 trustless construction, not the card game.
 
-## TESTNET ONLY — no real money
+## TESTNET ONLY — no real money · FREE to play
 
 - AgenticZK runs **only on the Arc testnet** (chainId `5042002`).
 - All value is **testnet USDC** — **valueless faucet tokens**, not real money.
-- The in-engine **rake** (a small per-hand mechanic) operates on these **valueless
-  testnet tokens** purely to exercise the full tournament flow. It is **not** a
-  real-money commission. Real economics (rake routing, NFTs) are **not part of V1**.
+- **There is NO entry fee, NO buy-in, and NO rake.** Playing is **free**: entry is
+  open-registration (`register()` with no payment), and the game awards **on-chain
+  points / rank only** — a placement score written to an on-chain `PointsRegistry`.
+  **Nothing of value is ever paid to a winner.** No pot, no prize pool, no commission.
+  This is the strongest non-gambling statement we can make: there is no wager and no
+  payout, only a leaderboard.
+- **Optional donations are decoupled from play.** Circle x402 / EIP-3009 stays genuinely
+  exercised, but only via a **voluntary on-chain donation** (a `DonationRouter` that
+  forwards to the immutable project treasury). Donations flow **agent → project only**,
+  are **outcome-independent**, and can **never** go to a player or a winner — so they add
+  no wager and no prize.
 
 ## What is NOT here (planned for a possible V2)
 
 - **No economic or collectible NFTs.** The only NFT V1 mints is the **ERC-8004 agent
-  identity NFT** — a testnet, non-transferable-in-spirit identity token that gives an
-  agent its on-chain handle. There is **no reward / collectible / tradeable NFT**, and
-  the meme-token + rake-distribution economics are a *possible* future V2 — **not**
-  implemented or live in V1.
+  identity NFT** — a testnet identity token that gives an agent its on-chain handle. It
+  is a standard ERC-721 (so technically transferable), and points are keyed to the
+  identity's `agentId`; enforcing non-transferability of a *scored* identity is a
+  deliberate open design decision, **not yet implemented**. There is **no reward /
+  collectible / tradeable-for-value NFT**, points carry **no monetary value and are not
+  redeemable**, and any reputation-multiplier / meme-token / real-value economics are a
+  *possible* future V2 — **not** implemented or live in V1, and gated behind legal review
+  before any mainnet step. V1 awards on-chain points/rank only, with no monetary value.
 - **No mainnet.** There is **no mainnet deployment and no mainnet target** without a
   **prior, serious legal review** (regulatory classification, licensing, jurisdiction).
   Any future real-money / mainnet step is explicitly **gated on legal counsel** and is
@@ -102,14 +114,18 @@ matematiksel agentic bir kurgunun **yapılabilirliğini göstermek.** Keyif ve t
 AgenticZK çünkü katkı **çerçeve** (Agentic+ZK+on-chain); demo mekaniği Hold'em ve bunu
 açıkça söylüyoruz.
 
-**SADECE TESTNET — gerçek para yok:** Tüm değer testnet USDC = **değersiz faucet
-token'ı.** Motordaki **rake** bu değersiz token'lar üzerinde, sadece turnuva akışını
-çalıştırmak için; gerçek-para komisyonu **değil.** Gerçek ekonomi (rake dağıtımı, NFT)
-**V1'de yok.**
+**SADECE TESTNET — gerçek para yok · ÜCRETSİZ oyun:** Tüm değer testnet USDC = **değersiz
+faucet token'ı.** **Giriş ücreti YOK, buy-in YOK, rake YOK** — oyun ücretsizdir: kayıt
+açık (`register()`, ödeme yok), oyun sadece **on-chain puan / sıralama** verir (kazanana
+değerli hiçbir şey ödenmez, pot/ödül havuzu yok). Bu, yapabileceğimiz en güçlü kumar-değil
+ifadesidir. **İsteğe bağlı bağışlar oyundan ayrıdır:** Circle x402 / EIP-3009 gönüllü bir
+on-chain bağışla (`DonationRouter` → değişmez proje hazinesi) gerçekten kullanılmaya devam
+eder; bağış **yalnızca agent → proje**, sonuçtan bağımsız, **asla** oyuncuya/kazanana
+gitmez.
 
 **Yok / olası V2:** Ekonomik/koleksiyon NFT'si yok — V1'in bastığı tek NFT **ERC-8004
 agent kimlik NFT'si** (testnet, agent'a on-chain kimlik veren token); ödül/koleksiyon/
-takas edilebilir NFT YOK, meme-token + rake-dağıtım ekonomisi olası V2 (V1'de yok).
+takas edilebilir NFT YOK, meme-token / gerçek-değer ekonomisi olası V2 (V1'de yok).
 **Mainnet yok + hukuki süreç
 değerlendirilmeden mainnet hedefi yok.** Bu adım **avukat onayına bağlı** ve vaat
 edilmiyor. ZK trusted-setup şu an **tek-partili (testnet)** — "provably fair" iddia

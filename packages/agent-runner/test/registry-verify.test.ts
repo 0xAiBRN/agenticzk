@@ -260,6 +260,7 @@ function makeLatestJson(): any {
     "DecryptSystem", "ShowdownSystem", "ShowdownInvoker", "HandFlowRouter",
     "CardPointLookup", "ShuffleFirst52Verifier", "ShuffleMid52Verifier",
     "ShuffleLast52Verifier", "DeckCommitVerifier", "DecryptVerifier",
+    "PointsRegistry", // fun-mode (2026-07-16) — HC#11 bytecode-bound ladder
   ];
   const bytecodeHashes: Record<string, { deployedBytecodeHash: string }> = {};
   KEYS.forEach((name, i) => {

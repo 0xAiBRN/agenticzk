@@ -4,6 +4,7 @@ pragma solidity ^0.8.28;
 import {IIdentityRegistry} from "../interfaces/IIdentityRegistry.sol";
 import {IValidationRegistry} from "../interfaces/IValidationRegistry.sol";
 import {IProtocolRegistry} from "../interfaces/IProtocolRegistry.sol";
+import {IPointsRegistry} from "../interfaces/IPointsRegistry.sol";
 import {IERC20} from "../interfaces/IERC20.sol";
 import {IERC3009} from "../interfaces/IERC3009.sol";
 
@@ -29,6 +30,11 @@ interface ITableSystemSeatedView {
     ///      table. `cancelIfUnderseated` reads it to gate the never-started
     ///      recovery path (>0 ⇒ a hand completed ⇒ finalize owns resolution).
     function handsPlayed(bytes32 tableId) external view returns (uint64);
+    /// @dev H2 (Codex gpt-5.6-sol 2026-07-16) — true iff the table actually
+    ///      narrowed to a real HEADS-UP (2-active) stage. The fun-mode Heads-Up
+    ///      Hero badge reads this so a MAX_HANDS cap-finish with 3+ survivors does
+    ///      not falsely earn it. Read brick-safe via _safeReachedHeadsUp.
+    function reachedHeadsUp(bytes32 tableId) external view returns (bool);
     /// @dev derin audit 2026-06-10 — the tournamentId of a PARKED finalize
     ///      (RankingSizeMismatch / callback-revert), bytes32(0) iff none parked.
     ///      `abandonSettlement` reads it: a parked finalize already has a
@@ -210,6 +216,22 @@ contract TournamentOrchestrator {
     IProtocolRegistry public immutable protocolRegistry;
     /// @notice The release version this orchestrator instance belongs to.
     uint64 public immutable protocolVersion;
+
+    /// @notice AgenticZK fun-mode (2026-07-16 pivot). When true, this
+    ///         orchestrator runs the FREE points/rank/achievement ladder:
+    ///         `createTournament` requires `entryFee == 0` (no money), rake is 0
+    ///         (deploy-config), and `_runFinalize` awards on-chain placement
+    ///         points to `pointsRegistry` per finisher. The audited escrow / rake
+    ///         / payout math is UNCHANGED — at entryFee==0 it is provably a no-op
+    ///         (pool==0 → no PayoutQueued, no token move) — so chip-conservation
+    ///         and fund-lock invariants (HC#2) hold trivially with zero escrow.
+    bool public immutable freeMode;
+    /// @notice Fun-mode ladder (authoritative on-chain points store). Written
+    ///         best-effort (try/catch) at finalize so a misbehaving / frozen
+    ///         ladder can never brick a tournament. Zero disables point awards
+    ///         (paid-mode / MVT fixtures).
+    IPointsRegistry public immutable pointsRegistry;
+
     /// @notice Maximum future window for `registrationDeadline` —
     ///         tournaments cannot lock player funds for longer than this.
     uint64 public constant MAX_REGISTRATION_WINDOW = 7 days;
@@ -386,6 +408,14 @@ contract TournamentOrchestrator {
     ///         (ClaimsOnly/Frozen/Deprecated-without-Active). Consumed by the
     ///         STEP 2 createTournament gate; declared here with the immutable.
     error NewGamesDisabled();
+    error EntryFeeMustBeZeroInFreeMode();
+    /// @notice Fun-mode: the legacy USDC-escrow deposit path is disabled — a free
+    ///         tournament must never hold value (Codex-review 2026-07-16 caveat).
+    error DepositDisabledInFreeMode();
+    /// @notice Fun-mode (M1, Codex gpt-5.6-sol 2026-07-16): the EIP-3009 money-in
+    ///         registration path is fully closed in free mode. Registration uses
+    ///         plain register(); no money-facing surface may remain callable.
+    error RegisterWithAuthDisabledInFreeMode();
     /// @notice HC#11 — constructor given a non-zero protocolRegistry but a
     ///         zero protocolVersion (a bound registry must reference a real
     ///         release version). Prevents a silently-broken gate binding.
@@ -431,6 +461,11 @@ contract TournamentOrchestrator {
     event PayoutConfigured(bytes32 indexed tournamentId, uint16[] payoutBps, int64[] reputationDelta);
     event AgentRegistered(bytes32 indexed tournamentId, uint256 indexed agentId, address indexed owner, uint8 slot);
     event ReputationDelta(bytes32 indexed tournamentId, uint256 indexed agentId, uint8 rank, int64 delta);
+    /// @notice B4 (Codex gpt-5.6-sol 2026-07-16) — a best-effort fun-mode points
+    ///         award was swallowed by the finalize try/catch (e.g. an auth/rotation
+    ///         regression or a bounded-gas exhaustion). Emitted INSTEAD of silently
+    ///         scoring zero so off-chain monitors can detect + reconcile it.
+    event PointsAwardFailed(bytes32 indexed tournamentId, uint256 indexed agentId);
     event TournamentStarted(bytes32 indexed tournamentId, uint8 playerCount);
     event TournamentFinalized(bytes32 indexed tournamentId, uint256[] ranking);
     event PayoutQueued(bytes32 indexed tournamentId, uint256 indexed agentId, address recipient, uint256 amount);
@@ -534,7 +569,9 @@ contract TournamentOrchestrator {
         bool    isPublicUsdcOnly_,
         address publicUsdcAddress_,
         address protocolRegistry_,
-        uint64  protocolVersion_
+        uint64  protocolVersion_,
+        bool    freeMode_,
+        address pointsRegistry_
     ) {
         if (houseRakeBps_ > BPS_DENOMINATOR_MS8) revert InvalidBpsConfig();
         if (organizerRakeBps_ > BPS_DENOMINATOR_MS8) revert InvalidBpsConfig();
@@ -547,6 +584,15 @@ contract TournamentOrchestrator {
         // (gate disabled). But if a registry IS bound it must reference a real
         // release version (> 0); a zero version would silently break the gate.
         if (protocolRegistry_ != address(0) && protocolVersion_ == 0) revert InvalidRegistryBinding();
+        // Fun-mode (2026-07-16): a free ladder is meaningless without a points
+        // store, and must NEVER charge rake (that would be a money game again).
+        if (freeMode_) {
+            if (pointsRegistry_ == address(0)) revert InvalidBpsConfig();
+            if (houseRakeBps_ != 0 || organizerRakeBps_ != 0) revert InvalidBpsConfig();
+        }
+
+        freeMode = freeMode_;
+        pointsRegistry = IPointsRegistry(pointsRegistry_);
 
         identity = IIdentityRegistry(identity_);
         validationRegistry = IValidationRegistry(validationRegistry_);
@@ -587,6 +633,19 @@ contract TournamentOrchestrator {
         // deploys leave `isPublicUsdcOnly = false` so MockERC20 fixtures
         // continue to work without modification.
         if (isPublicUsdcOnly && token != publicUsdcAddress) revert TokenNotPublicUsdc();
+
+        // Fun-mode (2026-07-16 pivot): the game is FREE, so entryFee MUST be 0 —
+        // this makes the audited escrow/rake/payout math below a provable no-op
+        // (perPlayerPrize == 0 → no PayoutQueued, no token move; HC#2 holds with
+        // zero escrow). Every seated finisher earns placement points, so the
+        // payout table must span the WHOLE field (`payoutBps.length == maxPlayers`)
+        // — this keeps the full elimination-order ranking flowing through
+        // `_runFinalize` untruncated (no paid top-N cut), so ALL players are
+        // scored on the ladder, not just a prize-eligible few.
+        if (freeMode) {
+            if (entryFee != 0) revert EntryFeeMustBeZeroInFreeMode();
+            if (payoutBps.length != maxPlayers) revert InvalidPayout();
+        }
 
         // HC#11 versioning gate (pre-mainnet hard audit 2026-05-30, D4 +
         // Codex HIGH-1 2026-05-30) — a bound ProtocolRegistry is a REAL
@@ -1335,10 +1394,28 @@ contract TournamentOrchestrator {
         address tableSystem = tableSystemOf[tournamentId];
         bytes32 tableId     = tableIdOf[tournamentId];
         bool forfeitGate    = tableSystem != address(0) && tableId != bytes32(0);
+        // Fun-mode achievements (2026-07-16): read hands-played ONCE (endurance
+        // badge). Only when a table is bound; 0 otherwise (Full Distance won't
+        // fire). Cheap single staticcall, outside the per-finisher loop.
+        uint64 funHands = (freeMode && tableSystem != address(0))
+            ? _safeHandsPlayed(tableSystem, tableId)
+            : 0;
+        // H2 (Codex gpt-5.6-sol 2026-07-16) — real HEADS-UP stage flag, read ONCE
+        // (brick-safe). Only meaningful in free mode where the badge is awarded; a
+        // MAX_HANDS cap-finish with 3+ survivors leaves it false so Heads-Up Hero
+        // is no longer falsely earned by a >=3 initial field alone.
+        bool reachedHU = (freeMode && tableSystem != address(0))
+            ? _safeReachedHeadsUp(tableSystem, tableId)
+            : false;
+        // G2 (Codex gpt-5.6-sol 2026-07-16) — cache the pre-start-forfeit probe per
+        // finisher so the points-eligibility check in the second loop reuses it
+        // instead of a second staticcall (up to `slots` fewer external calls).
+        bool[] memory forfeited = new bool[](slots);
         uint256 totalAllocated = 0;
         for (uint256 i = 0; i < slots; i++) {
             uint256 amt = (prizePool * t.payoutBps[i]) / usedBps;
             if (forfeitGate && _safePreStartForfeited(tableSystem, tableId, ranking[i])) {
+                forfeited[i] = true;
                 amt = 0; // payout-ineligible pre-start boycotter — slot zeroed.
             }
             payouts[i] = amt;
@@ -1355,11 +1432,14 @@ contract TournamentOrchestrator {
 
         for (uint256 i = 0; i < slots; i++) {
             uint256 agentId   = ranking[i];
-            // Event-only owner (brick-proof — see _safeOwnerOf). The real payout
-            // is keyed by agentId and resolves the owner at claim time.
-            address recipient = _safeOwnerOf(agentId);
             uint256 amount    = payouts[i];
             if (amount > 0) {
+                // G1 (Codex gpt-5.6-sol 2026-07-16) — resolve the event-only owner
+                // ONLY when a payout is actually queued (brick-proof — see
+                // _safeOwnerOf). The real payout is keyed by agentId and resolves the
+                // owner at claim time. In free mode every amount==0, so this skips up
+                // to `slots` ownerOf staticcalls with no behavior change.
+                address recipient = _safeOwnerOf(agentId);
                 pendingPayout[tournamentId][agentId] = amount;
                 emit PayoutQueued(tournamentId, agentId, recipient, amount);
             }
@@ -1368,7 +1448,89 @@ contract TournamentOrchestrator {
                 emit ReputationDelta(tournamentId, agentId, uint8(i), delta);
             }
             _attestRanking(tournamentId, agentId, uint8(i));
+
+            // Fun-mode ladder (2026-07-16 pivot): award steep placement points to
+            // every ELIGIBLE finisher by finish position (rank i). freeMode guarantees
+            // the ranking reaching here is the full untruncated field (createTournament
+            // enforces payoutBps.length == maxPlayers). A pre-start boycotter (slashed,
+            // never played a hand) is payout-ineligible above AND ladder-ineligible here
+            // (adversarial-review 2026-07-16, #3) — a no-show must not climb the rank
+            // (forfeited[i] cached in the allocation loop above — G2).
+            // Best-effort (try/catch) so a frozen/misbehaving ladder can NEVER brick
+            // finalize — the money path already moved nothing at entryFee==0.
+            if (freeMode && address(pointsRegistry) != address(0) && !forfeited[i]) {
+                (uint64 achBits, uint64 achPts) = _funAchievements(i, slots, funHands, reachedHU);
+                // H3 (Codex gpt-5.6-sol 2026-07-16) — bound the forwarded gas so a
+                // misbound/malicious ladder cannot burn the entire finalize gas
+                // (defense-in-depth atop the B1 live-binding + doctor verification).
+                // B4 — on a swallowed award failure emit an explicit event instead of
+                // scoring a silent zero, so a rotation/auth regression is observable.
+                try pointsRegistry.awardTournamentResult{gas: POINTS_AWARD_GAS_CAP}(
+                    tournamentId, agentId, _placementPoints(uint8(i)), achBits, achPts
+                ) {} catch {
+                    emit PointsAwardFailed(tournamentId, agentId);
+                }
+            }
         }
+    }
+
+    // ---- fun-mode scoring constants (bit layout matches funmode-design 2026-07-16) ----
+    uint64 internal constant ACH_CHAMPION      = 0x01; // bit 0
+    uint64 internal constant ACH_HEADS_UP_HERO = 0x02; // bit 1
+    uint64 internal constant ACH_FULL_DISTANCE = 0x80; // bit 7
+    /// @dev H3 (Codex gpt-5.6-sol 2026-07-16) — forwarded-gas ceilings for the two
+    ///      best-effort external calls on the finalize path (points award +
+    ///      validation attestation). Generous headroom over real cost (a few
+    ///      SSTOREs / one attestation write) yet BOUNDED so a misbound/malicious
+    ///      callee cannot burn the whole finalize gas or return-bomb it. With the
+    ///      hard field cap of 9 finishers the worst-case griefing ceiling
+    ///      (9 * (POINTS_AWARD_GAS_CAP + ATTEST_GAS_CAP)) stays well under Arc's
+    ///      ~16M per-tx cap; the legitimate cost is a small fraction of these.
+    uint256 internal constant POINTS_AWARD_GAS_CAP = 400_000;
+    uint256 internal constant ATTEST_GAS_CAP       = 800_000;
+    /// @dev Endurance threshold — mirror of TableSystem.MAX_HANDS_PER_TOURNAMENT
+    ///      (100). A tournament reaching the on-chain hand cap earns the winner
+    ///      the Full-Distance badge. Guarded against drift by a test asserting
+    ///      TableSystem.MAX_HANDS_PER_TOURNAMENT() == this value.
+    uint64 internal constant FUN_FULL_DISTANCE_HANDS = 100;
+
+    /// @dev First fun-mode achievement batch (2026-07-16) — winner-only badges
+    ///      derivable from state finalize already holds (rank, field size,
+    ///      hands-played). The discipline/endurance-of-others badges that need
+    ///      cumulative per-seat timeout counters (Iron Discipline, Honest Dealer)
+    ///      are a later batch (they require new hot-path state in BetSystem/
+    ///      DecryptSystem). Pure → identical, verifiable every finalize.
+    function _funAchievements(uint256 rank, uint256 fieldSize, uint64 handsPlayed_, bool reachedHeadsUp_)
+        internal
+        pure
+        returns (uint64 bits, uint64 pts)
+    {
+        if (rank != 0) return (0, 0); // this batch: winner-only bonus badges
+        bits = ACH_CHAMPION; pts = 50; // Champion — won the tournament
+        // H2 (Codex gpt-5.6-sol 2026-07-16) — Heads-Up Hero requires BOTH a real
+        // >=3-player field AND that the table ACTUALLY narrowed to heads-up (2
+        // active players started a hand). The prior `fieldSize >= 3` alone falsely
+        // awarded it on a MAX_HANDS cap-finish that ended with 3+ survivors (no
+        // two-player stage ever occurred). reachedHeadsUp_ is the on-chain proof.
+        if (fieldSize >= 3 && reachedHeadsUp_) { bits |= ACH_HEADS_UP_HERO; pts += 25; }
+        if (handsPlayed_ >= FUN_FULL_DISTANCE_HANDS) { bits |= ACH_FULL_DISTANCE; pts += 10; } // reached the hand cap
+    }
+
+    /// @dev Fun-mode STEEP placement curve (Sahip "sivri" — 1st-heavy). Points by
+    ///      finish position (rank 0 == winner), ABSOLUTE (not field-relative) so
+    ///      1st is always worth 100 regardless of field size; ranks past the table
+    ///      earn the participation floor. Front-loaded to reward winning hard.
+    ///      Pure + self-contained → identical, verifiable scoring every tournament.
+    function _placementPoints(uint8 rank) internal pure returns (uint64) {
+        if (rank == 0) return 100; // champion
+        if (rank == 1) return 40;
+        if (rank == 2) return 20;
+        if (rank == 3) return 12;
+        if (rank == 4) return 8;
+        if (rank == 5) return 5;
+        if (rank == 6) return 3;
+        if (rank == 7) return 2;
+        return 1; // rank >= 8 — participation floor
     }
 
     /// @dev Brick-proof owner lookup for the finalize path (2026-06-09 fund-lock
@@ -1411,6 +1573,32 @@ contract TournamentOrchestrator {
         }
     }
 
+    /// @dev Brick-proof endurance-badge read on the finalize critical path
+    ///      (adversarial-review 2026-07-16, #4). On the canonical TableSystem
+    ///      `handsPlayed` is a mapping getter that cannot revert, but a fake/future
+    ///      table on an address(0)-registry deploy could — mirror the _safeOwnerOf /
+    ///      _safePreStartForfeited pattern so NO external call on the finalize path
+    ///      can brick it. Failure => 0 (Full Distance simply won't fire).
+    function _safeHandsPlayed(address tableSystem, bytes32 tableId) internal view returns (uint64) {
+        try ITableSystemSeatedView(tableSystem).handsPlayed(tableId) returns (uint64 h) {
+            return h;
+        } catch {
+            return 0;
+        }
+    }
+
+    /// @dev Brick-proof heads-up-reached read on the finalize critical path (H2,
+    ///      Codex gpt-5.6-sol 2026-07-16). Mirrors _safeHandsPlayed: a fake/future
+    ///      table on an address(0)-registry deploy cannot brick finalize. Failure
+    ///      => false (Heads-Up Hero simply won't fire).
+    function _safeReachedHeadsUp(address tableSystem, bytes32 tableId) internal view returns (bool) {
+        try ITableSystemSeatedView(tableSystem).reachedHeadsUp(tableId) returns (bool r) {
+            return r;
+        } catch {
+            return false;
+        }
+    }
+
     /// @dev Best-effort attestation. Wrapped in try/catch so a misconfigured
     ///      registry (revert) cannot brick finalize.
     function _attestRanking(bytes32 tournamentId, uint256 agentId, uint8 rank) internal {
@@ -1421,7 +1609,17 @@ contract TournamentOrchestrator {
         bytes32 responseHash = keccak256(
             abi.encodePacked("arcent-poker:ranked", tournamentId, agentId, rank)
         );
-        try validationRegistry.validationResponse(
+        // H3 (Codex gpt-5.6-sol 2026-07-16, round-2) — bound the forwarded gas AND
+        // never copy/emit the callee's revert returndata. The prior `catch (bytes
+        // memory reason)` copied the full dynamic revert payload and emitted it, so a
+        // misbound/malicious registry could spend its stipend producing a large revert
+        // blob and force the CALLER to spend far more copying + logging it (a return-
+        // bomb outside the subcall stipend). Reason-less `catch {}` copies nothing; we
+        // emit a fixed empty `reason` so the event ABI is unchanged but no attacker-
+        // controlled bytes are ever copied onto the finalize critical path. The
+        // attestation is best-effort + non-load-bearing, so dropping the revert string
+        // costs nothing real. validationResponse is a small write; the cap is headroom.
+        try validationRegistry.validationResponse{gas: ATTEST_GAS_CAP}(
             requestHash,
             uint8(1), // ACCEPT
             "",
@@ -1429,8 +1627,8 @@ contract TournamentOrchestrator {
             "tournament-finalized-zk-verified"
         ) {
             emit ValidationAttestationSent(tournamentId, agentId, requestHash);
-        } catch (bytes memory reason) {
-            emit ValidationAttestationFailed(tournamentId, agentId, requestHash, reason);
+        } catch {
+            emit ValidationAttestationFailed(tournamentId, agentId, requestHash, "");
         }
     }
 
@@ -1467,6 +1665,10 @@ contract TournamentOrchestrator {
     function depositFor(bytes32 tournamentId, uint256 agentId, uint256 amount) external {
         Tournament storage t = _tournaments[tournamentId];
         if (t.creator == address(0))      revert TournamentNotFound();
+        // Fun-mode (Codex-review 2026-07-16): a free tournament must never hold value.
+        // entryFee is already forced to 0, but the legacy escrow-deposit path stayed
+        // open — close it so there is NO USDC-escrow surface at all in free mode.
+        if (freeMode)                     revert DepositDisabledInFreeMode();
         if (t.phase != Phase.Registering) revert WrongPhase();
         if (amount == 0)                  revert DepositAmountZero();
 
@@ -1612,6 +1814,11 @@ contract TournamentOrchestrator {
     ) external {
         Tournament storage t = _tournaments[tournamentId];
         if (t.creator == address(0))     revert TournamentNotFound();
+        // M1 (Codex gpt-5.6-sol 2026-07-16) — the legacy EIP-3009 money-in path is
+        // FULLY inert in fun/free mode. entryFee is 0 so no value could move even
+        // if reached, but the spec requires zero money surface: free registration
+        // uses plain register(). Fail closed early (before touching the token).
+        if (freeMode) revert RegisterWithAuthDisabledInFreeMode();
         if (t.phase != Phase.Registering) revert WrongPhase();
         // v4 audit 2026-06-11 (Sahip kararı) — kill-switch ALSO gates the
         // production EIP-3009 money-in path (mainnet primer; must not be a

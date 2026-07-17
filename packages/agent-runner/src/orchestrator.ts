@@ -606,10 +606,14 @@ export class Orchestrator {
           tokenTargets: this.opts.tokenTargets,
           maxTokenAmount: this.opts.maxTokenAmount,
         });
+        // Fun-mode (2026-07-16 pivot): entryFeeUsdc==0n is a VALID value (free
+        // tournament → plain permissionless register()); a legacy paid game
+        // (entryFee>0) uses the EIP-3009 atomic registerWithAuthorization. Only a
+        // genuinely UNSET fee (undefined) disables the register handler above.
         this.opts.log(
           `state-machine ON (Codex item 3 B) — slot=${this.opts.agentSlot} ` +
             `router=${this.opts.stateMachineContracts.handFlowRouter.slice(0, 10)}… ` +
-            `register handler enabled (EIP-3009 atomic)`,
+            `register handler enabled (${this.opts.entryFeeUsdc === 0n ? "FREE — plain register()" : "EIP-3009 atomic"})`,
         );
       }
     }

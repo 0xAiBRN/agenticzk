@@ -48,7 +48,8 @@ contract RegisterWithAuthorizationRegressionTest is Test {
             address(0),
             address(0), 0, 0,
             false, address(0),
-            address(0), 0
+            address(0), 0,
+            false, address(0)
         );
 
         aliceAgent = identity.registerFor(ALICE, "ipfs://alice");

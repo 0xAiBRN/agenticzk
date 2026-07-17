@@ -37,34 +37,36 @@
 
 | Env key | Adres |
 |---|---|
-| `POKER_ORCHESTRATOR` | `0x34865acd9d116b64b6a70f14b96222ed5bfb75d6` |
-| `POKER_TABLE_SYSTEM` | `0x92ad238d2512a420c60454c23b915ea5455b8562` |
-| `POKER_BET_SYSTEM` | `0x304735b718772219d84cdb68b577b1f162f6504d` |
-| `POKER_SHOWDOWN_SYSTEM` | `0xec8765498aad364f993f67f184b7da5fa77046e9` |
-| `POKER_DEAL_SYSTEM` | `0x2a9fb393972c4b31a89410de7d411c4b5113d9e3` |
-| `POKER_DECRYPT_SYSTEM` | `0xf07e3f07e5a221c441bac537669143b502567976` |
-| `POKER_HAND_FLOW_ROUTER` | `0x97e76f9506903d8b7881a08fd8dfa77ac854aa82` |
-| `POKER_CARD_POINT_LOOKUP` | `0xe1844c210097f14756ac10d9cefb1219481896b4` |
-| `POKER_SHOWDOWN_INVOKER` | `0x6043b97eed8837f88e06e0983b6e2dd15c8cbbaf` |
-| `SHUFFLE_FIRST_VERIFIER` | `0x93c839c0b24f354d86b5c08b9185c5cb28834574` |
-| `SHUFFLE_MID_VERIFIER` | `0x9d162dbe69559697f420840d3b15c1bb786746c2` |
-| `SHUFFLE_LAST_VERIFIER` | `0x831ae9d6e0c64486225e2f58c8e9653713fa3e05` |
-| `DECK_COMMIT_VERIFIER` | `0xb56438bf14cb96f7008f3823194610a7baf7cb7d` |
-| `DECRYPT_VERIFIER` | `0x52c5cc2bdc5d604634ec19161833425116765917` |
+| `POKER_ORCHESTRATOR` | `0xcf472dcdbc670f366ebf572e643d7d798bb15e79` |
+| `POKER_TABLE_SYSTEM` | `0x0e96fe43ae7306e86a031fed3959634c478b128a` |
+| `POKER_BET_SYSTEM` | `0x215f056413d99fcf1968e3324aa0342f9719dfc0` |
+| `POKER_SHOWDOWN_SYSTEM` | `0xb5ae8b76952767f098d766912a8f0020d92e2b34` |
+| `POKER_DEAL_SYSTEM` | `0x31479b27b65ce3f9ff58fe2f2e2ab1e35d67ac5e` |
+| `POKER_DECRYPT_SYSTEM` | `0xb7674cdcfb9d0551ae68f9c2605de730a60e8dc1` |
+| `POKER_HAND_FLOW_ROUTER` | `0x25cc830a048dab0eb62d58156f93f7cdcc52505b` |
+| `POKER_CARD_POINT_LOOKUP` | `0xa9519293fbf8da8a4866c2b5587432c20f046aed` |
+| `POKER_SHOWDOWN_INVOKER` | `0x759ace2b19d37202ab56829912a0fbc6c9e5c70b` |
+| `SHUFFLE_FIRST_VERIFIER` | `0x5be9d4c16031577a39b63630997e81df501db54b` |
+| `SHUFFLE_MID_VERIFIER` | `0xe2068c34783fbcbbed8ce7b26883c68c80910850` |
+| `SHUFFLE_LAST_VERIFIER` | `0xb36a1dff6ecba8d1c45fa85cb3e204607035e52f` |
+| `DECK_COMMIT_VERIFIER` | `0xce3248448da8b89539805ee2c720572cb4e9a49e` |
+| `DECRYPT_VERIFIER` | `0x541c9ba36cfeb7bf92428986aa75bf662d0cf95a` |
 | `IDENTITY_REGISTRY` | `0x8004A818BFB912233c491871b3d84c89A494BD9e` |
 | `REPUTATION_REGISTRY` | `0x8004B663056A597Dffe9eCcC1965A193B7388713` |
 | `VALIDATION_REGISTRY` | `0x8004Cb1BF31DAf7788923b405b754f57acEB4272` |
 | `USDC_ADDRESS` | `0x3600000000000000000000000000000000000000` |
-| `POKER_PROTOCOL_REGISTRY` | `0xb775d78e636f12f4de2dd28623a8c2e1261f7c13` |
+| `POKER_PROTOCOL_REGISTRY` | `0xc8b27407fb148ed25ef82ce7abca5c7a13628cb6` |
 
-_gitCommit `610725e` · sürüm `0.7.0-testnet-security-c1c2` · `sync-examples.ts` üretti — drift olursa `latest.json` tek otorite._
+_gitCommit `493109c` · sürüm `0.7.0-testnet-security-c1c2` · `sync-examples.ts` üretti — drift olursa `latest.json` tek otorite._
 <!-- END AUTOGEN ADDRESSES -->
 
 ### Contract roles (address-independent — stable across versions)
 
 > Which deploy carries which audit fix → `CHANGELOG.md` + git history + `latest.json` (`bytecodeHashes` + `protocolVersion`). This section documents each contract's **permanent role** (does not go stale).
 
-- **`POKER_ORCHESTRATOR`** (TournamentOrchestrator) — tournament lifecycle, escrow, permissionless start/cancel, finalize-rake (1% house + 1% organizer), `isPublicUsdcOnly`
+- **`POKER_ORCHESTRATOR`** (TournamentOrchestrator) — tournament lifecycle, permissionless start/cancel, `freeMode` (fun-mode: entry fee 0, rake 0 immutable, finalize records on-chain points instead of USDC payouts). A legacy paid tournament (`entryFee > 0`) still escrows + splits, but the current fun-mode deployment sets `rake = 0` (immutable) and `entryFee = 0`. `isPublicUsdcOnly` governs the (optional) paid path only.
+- **`POKER_POINTS_REGISTRY`** (PointsRegistry) — on-chain placement/achievement points: finalize awards each finisher a `PointsAwarded` record (placement + badge bits). This is the fun-mode reward surface — points/rank only, no monetary value.
+- **`POKER_DONATION_ROUTER`** (DonationRouter) — voluntary Circle x402 / EIP-3009 donation: forwards a donor-signed `ReceiveWithAuthorization` (full amount) to the immutable project treasury and emits `Donated`. Donations are **agent → project only**, outcome-independent, and never reach a player/winner — this is where x402 stays genuinely live, decoupled from gameplay.
 - **`POKER_TABLE_SYSTEM`** (TableSystem) — table + seat state, phase transitions, `MAX_HANDS_PER_TOURNAMENT` auto-finalize
 - **`POKER_BET_SYSTEM`** (BetSystem) — betting round, commit-reveal, `expireAction`/`expireReveal` anyone-callable liveness
 - **`POKER_SHOWDOWN_SYSTEM`** (ShowdownSystem) — hand evaluation + side-pot distribution (conservation guard)
@@ -180,7 +182,7 @@ pnpm tsx src/smoke.ts
 
 # Forge testleri
 cd ../contracts
-forge test --via-ir       # 696 passed, 0 failed, 3 skipped (HandEvalOracleDump placeholder + 2 intentional)
+forge test --via-ir       # 721 passed, 0 failed, 3 skipped (HandEvalOracleDump placeholder + 2 intentional)
 ```
 
 `--via-ir` is required: it resolves the `TournamentOrchestrator` stack-too-deep via the optimizer (`foundry.toml` defaults to `via_ir = false`; the flag is passed explicitly in CI and manual builds).
@@ -254,4 +256,4 @@ When opening a new production tournament table, these steps are **mandatory befo
 - **`nonce too low`:** the Arc RPC txpool is sometimes delayed — try the `--legacy` flag or confirm manually with `cast nonce <addr> --rpc-url arc_testnet`
 - **`StackUnderflow` on USDC `transferFrom`:** Arc Bug 1 — the contract must be driven with the 2-step pre-pay pattern (caller `usdc.transfer(contract, amount)` + `contract.register()` delta-check). Detail in `docs/ARC_BLOCKLIST_PRECOMPILE_BUG.md`.
 - **Selective inclusion stall (~3-5 min eviction):** Bug 2 — triggered by `Promise.all` parallel multi-EOA broadcast. Workaround: sequential ordering. agent-runner and the smoke scripts are already sequential.
-- **`exceeds balance` on USDC `transfer`:** Bug 3 (USDC decimal anomaly) — even if the ERC-20 `balanceOf` view shows enough, the transfer may be rejected. Workaround: fund with a × 5-10 buffer (at least 5-10 USDC fund for a 1 USDC ENTRY_FEE).
+- **`exceeds balance` on USDC `transfer`:** Bug 3 (USDC decimal anomaly) — even if the ERC-20 `balanceOf` view shows enough, the transfer may be rejected. Workaround: fund with a × 5-10 buffer (fun mode is free, so USDC is only for gas + an optional donation; ~5-10 USDC is plenty. A legacy paid tournament would need the announced fee × 5-10 on top).

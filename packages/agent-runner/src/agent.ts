@@ -619,13 +619,19 @@ async function main() {
   });
   const ledgerBaseDir = process.env.AGENT_LEDGER_DIR || undefined;
   // 2026-05-24 (Codex verdict B): state-machine register handler needs USDC
-  // address + orchestrator address + entry fee + chain id for EIP-3009 atomic
-  // registerWithAuthorization.
+  // address + orchestrator address + entry fee + chain id for the register tx.
+  // Fun-mode (2026-07-16 pivot): a FREE tournament sets AGENT_ENTRY_FEE_USDC='0'
+  // → entryFeeUsdc=0n, which is a VALID value (register handler ON, plain
+  // permissionless register()); only an UNSET env yields `undefined` (handler
+  // off). The `? :` below tests the env STRING, so "0" → 0n (not undefined) —
+  // '0' is truthy as a string, so the register handler stays enabled for free
+  // games. A legacy paid tournament passes a non-zero fee for the EIP-3009 path.
   const usdcAddress = (process.env.USDC_ADDRESS || undefined) as `0x${string}` | undefined;
   const orchestratorAddress = (process.env.POKER_ORCHESTRATOR || undefined) as `0x${string}` | undefined;
-  const entryFeeUsdc = process.env.AGENT_ENTRY_FEE_USDC
-    ? BigInt(process.env.AGENT_ENTRY_FEE_USDC)
-    : undefined;
+  const entryFeeUsdc =
+    process.env.AGENT_ENTRY_FEE_USDC !== undefined && process.env.AGENT_ENTRY_FEE_USDC !== ""
+      ? BigInt(process.env.AGENT_ENTRY_FEE_USDC)
+      : undefined;
   const chainId = process.env.ARC_CHAIN_ID ? Number(process.env.ARC_CHAIN_ID) : 5042002;
 
   // HC#11 / versioning-research §1 — pre-sign FEE DISCLOSURE. Fund safety is already
@@ -676,9 +682,15 @@ async function main() {
   // trip maxConsecutiveTxFailures. Production launch must surface the
   // missing env at boot time, not 5 turns later.
   if (smContracts) {
+    const entryFeeLabel =
+      entryFeeUsdc === undefined
+        ? "(missing — register handler will be off)"
+        : entryFeeUsdc === 0n
+          ? "0 (FREE — plain register)"
+          : `${entryFeeUsdc} (EIP-3009 atomic)`;
     log(
       `state-machine REQUESTED — slot=${agentSlot} startingChips=${startingChips ?? "(no joinTable)"} ` +
-        `entryFee=${entryFeeUsdc ?? "(missing — register handler will be off)"} ` +
+        `entryFee=${entryFeeLabel} ` +
         `ledger=${ledgerBaseDir ?? "default ~/.agenticzk-agents"}`,
     );
   } else if (process.env.AGENT_ALLOW_STATE_MACHINE_OFF === "1") {

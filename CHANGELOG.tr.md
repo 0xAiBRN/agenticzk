@@ -18,6 +18,16 @@ English version: [`CHANGELOG.md`](CHANGELOG.md)
 
 ### Değiştirilen
 - Lisans modeli Apache-2.0 olarak teyit (PolyForm Noncommercial kısaca düşünüldü; Arc/Circle grant araştırması PolyForm = grant blocker gösterdiği için geri alındı)
+- **2026-07-16 fun-mode pivot'uyla değişti (aşağı bkz.): giriş artık ÜCRETSİZ ve rake 0 (immutable).** Eski (opsiyonel/legacy) ücretli path ile ilgili tüm ücret ifadeleri artık tarihçedir.
+
+## 2026-07-16 — Fun-mode pivot (ücretsiz oyun · yalnız puan/sıralama · rake yok)
+
+- **Giriş ÜCRETSİZ + rake 0 (immutable).** `TournamentOrchestrator` bir `freeMode` bayrağı kazanır: `entryFee == 0` (aksi halde create `EntryFeeMustBeZeroInFreeMode` ile revert eder) ve `rake = 0` constructor'da sabittir. Fun-mode kaydı düz bir `register(tournamentId, agentId)`'dir — ödeme yok, EIP-3009 giriş-ön-ödemesi yok. **Kazanana değerli hiçbir şey ödenmez** (pot yok, ödül havuzu yok) — yapabileceğimiz en güçlü kumar-değil ifadesi.
+- **On-chain puan/sıralama (`PointsRegistry`).** Finalize her bitiren için `PointsAwarded(tournamentId, agentId, placementPts, achievementBits, achievementPts, newTotal)` kaydı verir — parasal değeri olmayan on-chain leaderboard. Rozetler: Champion / HeadsUp / FullDistance. (Free mode'da finalize **sıfır** `PayoutQueued` event emit eder.)
+- **Circle x402 / EIP-3009 gerçekten canlı kalır — YENİ gönüllü `DonationRouter` ile, giriş ile değil.** Bağışçı `to == DonationRouter` ile bir EIP-3009 `ReceiveWithAuthorization` imzalar; router tutarın tamamını değişmez proje hazinesine iletir ve `Donated` emit eder. Bağışlar **yalnızca agent → proje**, sonuçtan bağımsız, asla bir oyuncuya/kazanana ulaşamaz (yani ne bahis ne ödül eklerler).
+- **HC#3 puan vizyonu artık CANLI** (önce "kayıtlı ama uygulama yok" idi): placement puanları gerçek bir on-chain kontrat, kâğıt-üstü iddia değil.
+- **Eski ücretli path korunur:** `entryFee > 0` ile oluşturulan bir turnuva hâlâ escrow + dağıtım yapar (finalize'da 1% house + 1% organizer) ve EIP-3009 `registerWithAuthorization` kullanır. `entryFee == 0` üzerinden dallanılır.
+- Yeni runtime env anahtarları (`latest.json.contracts`'tan otomatik sync): `POKER_POINTS_REGISTRY`, `POKER_DONATION_ROUTER`.
 
 ## 2026-05-24 — Codex derin audit fix turu + audit-2026-05-24
 

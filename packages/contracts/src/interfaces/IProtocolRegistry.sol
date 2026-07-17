@@ -36,4 +36,14 @@ interface IProtocolRegistry {
     ///         version 0 / unregistered / address(0) (fail-closed). Consumed by
     ///         TableSystem.authorizeSystem to reject arbitrary-EOA authorization.
     function isCanonicalSystem(uint64 version, address systemAddr) external view returns (bool);
+
+    /// @notice B4 (Codex gpt-5.6-sol 2026-07-16) — canonical orchestrator of a
+    ///         version, status-INDEPENDENT (mirror of canonicalTableSystem).
+    ///         Consumed by PointsRegistry so a RETIRED release's orchestrator can
+    ///         still SETTLE (award points for) its already-created in-flight
+    ///         tournaments — separating "settle existing games" authority (this,
+    ///         identity-only) from "create new games" authority
+    ///         (isReadyForNewGamesFor, Active-gated). Returns address(0) for an
+    ///         unregistered version → the writer-gate fails closed.
+    function canonicalOrchestrator(uint64 version) external view returns (address);
 }

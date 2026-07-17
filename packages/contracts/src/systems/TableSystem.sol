@@ -506,6 +506,15 @@ contract TableSystem {
     // _preStartForfeitedAgent note + CodexMainnetReadiness vm.store reliance).
     mapping(bytes32 => bool) private _handSealed;
 
+    // H2 (Codex gpt-5.6-sol 2026-07-16) — true once the table actually narrowed
+    // to HEADS-UP (exactly 2 active/chip-holding seats started a hand). The
+    // orchestrator's fun-mode "Heads-Up Hero" badge requires a REAL 2-player
+    // stage; a MAX_HANDS cap-finish that ends with 3+ survivors never sets this,
+    // so the badge is no longer falsely earned by a >=3 initial field alone.
+    // Brick-safe read via the reachedHeadsUp getter (mirrors handsPlayed).
+    // APPENDED last (storage-slot discipline).
+    mapping(bytes32 => bool) public reachedHeadsUp;
+
     // ---------------------------------------------------------------
     // Modifiers
     // ---------------------------------------------------------------
@@ -890,6 +899,12 @@ contract TableSystem {
             if (st.inHand) activeCount++;
         }
         if (activeCount < 2) revert NotEnoughPlayersToStart();
+
+        // H2 (Codex gpt-5.6-sol 2026-07-16) — mark the real heads-up stage the
+        // first time a hand begins with exactly 2 active seats. Guarded so we only
+        // SSTORE once (subsequent heads-up hands are no-ops). This is what the
+        // fun-mode Heads-Up Hero badge keys on (not merely a >=3 initial field).
+        if (activeCount == 2 && !reachedHeadsUp[tableId]) reachedHeadsUp[tableId] = true;
 
         // Advance dealer button to the next active seat
         dealerButton = _nextActiveSeat(tableId, t.dealerButton);

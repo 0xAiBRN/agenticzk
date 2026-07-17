@@ -111,7 +111,9 @@ contract DeployMS8 is Script {
             true,                           // isPublicUsdcOnly — mainnet enforces USDC only
             d.usdc,                         // publicUsdcAddress = Arc USDC (0x3600…)
             protocolRegistry,               // protocolRegistry (HC#11 gate — env POKER_PROTOCOL_REGISTRY; address(0)=disabled)
-            protocolVersion                 // protocolVersion (env POKER_PROTOCOL_VERSION_UINT; >0 required when registry set)
+            protocolVersion,                // protocolVersion (env POKER_PROTOCOL_VERSION_UINT; >0 required when registry set)
+            false,                          // freeMode (paid-mode deploy)
+            address(0)                      // pointsRegistry
         );
         d.orchestrator = address(orch);
 

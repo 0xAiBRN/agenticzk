@@ -7,12 +7,13 @@
 // table where a CLI (Path B) player and agent-runner (Path A) players share one
 // tournament — had no first-class way to start the game after registration.
 //
-// start() is PERMISSIONLESS (TournamentOrchestrator.sol:765 — any caller), gated
+// start() is PERMISSIONLESS (TournamentOrchestrator.sol — any caller), gated
 // only by on-chain invariants:
 //   • phase == Registering
 //   • registered >= minPlayers
-//   • registered >= payoutBps.length   (default payout [50/30/20] ⇒ needs ≥3)
 //   • the table is bound (setup-tournament does this)
+// (The old `registered >= payoutBps.length` guard was REMOVED on-chain 2026-06-04;
+//  fun-mode's payout spans the whole field and _runFinalize truncates safely.)
 // We read tournamentOf() first and surface a clear, human pre-check instead of a
 // raw revert, then sign + broadcast start() with the operator key.
 //
@@ -34,10 +35,13 @@ const ORCH_ABI = parseAbi([
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 
-// Default payout length the MCP uses ([50/30/20]); start additionally requires
-// registered >= payoutBps.length. We can't read payoutBps.length directly, so we
-// warn when registered is below this common floor before attempting.
-const DEFAULT_PAYOUT_SLOTS = 3;
+// Fun-mode (2026-07-16 pivot): a FREE tournament's payout table spans the WHOLE
+// field (payoutBps.length == maxPlayers). The old `registered >= payoutBps.length`
+// start guard was REMOVED on-chain (TournamentOrchestrator.sol:710, 2026-06-04):
+// start() now only requires `registered >= minPlayers`, and _runFinalize bounds
+// payouts with `min(ranking.length, payoutBps.length)` so a short ranking never
+// out-of-bounds panics. So there is NO payout-length floor to warn about anymore —
+// the only readiness gate is minPlayers, checked below.
 
 function reqAddress(name: string, value: string | undefined): Address {
   if (!value || !/^0x[a-fA-F0-9]{40}$/.test(value)) {
@@ -82,15 +86,6 @@ async function main() {
   }
   if (registered < minPlayers) {
     throw new Error(`only ${registered} registered, need >= minPlayers (${minPlayers}) — wait for more players.`);
-  }
-  if (registered < DEFAULT_PAYOUT_SLOTS) {
-    // Not necessarily fatal (a custom shorter payout could allow fewer), but the
-    // default needs >= 3; surface it rather than letting start() revert opaquely.
-    console.log(
-      `[start] WARNING: registered (${registered}) < default payout slots (${DEFAULT_PAYOUT_SLOTS}). ` +
-        `If this tournament uses the default [50/30/20] payout, start() will revert NotEnoughPlayers ` +
-        `(needs registered >= payout length). Register more players or use a shorter payout.`,
-    );
   }
 
   // ─── start() ──────────────────────────────────────────────────────────

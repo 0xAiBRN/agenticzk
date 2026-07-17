@@ -12,7 +12,8 @@
 // + self-start hepsi play-hand.ts'e bırakılır (kuran kişi sonra `agenticzk oyna`
 // akışında motoru boot eder — motor register-eip3009'u idempotent çağırır).
 //
-//   1. createTournament   (USDC entry, token=USDC MCP default, payout maxPlayers'a göre)
+//   1. createTournament   (FREE — entry fee 0, full-field payout ladder over
+//                          maxPlayers slots; fun-mode 2026-07-16 pivot)
 //   2. createTable        (PLAYER admin olur; blinds/buy-in chip cinsinden sabit default)
 //   3. setCommitReveal    (MS-5 K2 MEV koruması, mainnet-default ON)
 //   4. configureOrchestrator
@@ -21,7 +22,6 @@
 //   7. .env'e TOURNAMENT_ID + POKER_TABLE_ID yaz + ekranda göster
 //
 // Girdi (env — `kur.sh` doldurur):
-//   GAME_ENTRY_FEE_USDC   (doğal-dil rakam, örn "3"; default "1")
 //   GAME_MAX_PLAYERS      (2-9; default 6)
 //   GAME_MIN_PLAYERS      (2..maxPlayers; default 2)
 //   GAME_NAME             (default agenticzk-<ts>)
@@ -37,6 +37,7 @@ import { encodeFunctionData, parseAbi, type Address } from "viem";
 import { McpClient } from "../src/mcp-client.js";
 import { makeClients, sendUnsignedTx } from "../src/chain.js";
 import { buildAllowedTargets, buildTokenTargets } from "../src/tx-whitelist.js";
+import { fullFieldPayoutBps } from "../src/payout.js";
 import { upsertEnvContent } from "../src/release-keyvalues.js";
 import { resolveMcpServerDir } from "../src/paths.js";
 import { runOneShotCli } from "../src/cli-runner.js";
@@ -79,7 +80,11 @@ async function main() {
   const mcpServerDir = resolveMcpServerDir();
   const envPath = path.resolve(process.cwd(), ".env");
 
-  const entryFeeStr = process.env.GAME_ENTRY_FEE_USDC ?? "1";
+  // Fun-mode (2026-07-16 pivot): oyun BEDAVA — giriş ücreti HER ZAMAN 0. Para yok,
+  // rake yok; oyuncular on-chain sıralama puanı kazanır. Free-mode kontratı
+  // entryFee==0 (EntryFeeMustBeZeroInFreeMode) VE payoutBps.length == maxPlayers
+  // zorunlu kılar.
+  const entryFeeStr = "0";
   const maxPlayers = Number(process.env.GAME_MAX_PLAYERS ?? "6");
   const minPlayers = Number(process.env.GAME_MIN_PLAYERS ?? "2");
   const gameName = process.env.GAME_NAME ?? `agenticzk-${Date.now()}`;
@@ -91,15 +96,13 @@ async function main() {
     throw new Error(`GAME_MAX_PLAYERS 2-9 olmalı (geldi: ${process.env.GAME_MAX_PLAYERS})`);
   if (!Number.isInteger(minPlayers) || minPlayers < 2 || minPlayers > maxPlayers)
     throw new Error(`GAME_MIN_PLAYERS 2..maxPlayers olmalı (geldi: ${process.env.GAME_MIN_PLAYERS})`);
-  if (!/^\d+(\.\d+)?$/.test(entryFeeStr))
-    throw new Error(`GAME_ENTRY_FEE_USDC sayı olmalı (örn "3"); geldi: "${entryFeeStr}"`);
 
-  // payout: length <= maxPlayers, her eleman > 0, toplam = 10_000 (contract zorunlu).
-  // start() artık `registered < payoutBps.length` ile revert ETMEZ (guard kaldırıldı,
-  // 2026-06-04), yani 3'lü payout 2 oyuncuyla da başlar — AMA length > maxPlayers
-  // createTournament'ı revert eder. maxSeats==2 ise 2'li payout zorunlu.
-  const payoutBps = maxPlayers === 2 ? [6000, 4000] : undefined; // undefined → MCP default [5000,3000,2000]
-  const reputationDelta = maxPlayers === 2 ? [30, -20] : undefined; // length payoutBps ile EŞİT olmalı
+  // Free-mode payout: length == maxPlayers ZORUNLU (top-N tablo InvalidPayout ile
+  // revert eder). Azalan tam-alan split (toplam 10000, her slot > 0) — böylece TÜM
+  // bitirenler sıralama merdiveninde kalır (para değil, sadece ranking şekli).
+  // reputationDelta uzunluğu payoutBps ile EŞİT olmalı.
+  const payoutBps = fullFieldPayoutBps(maxPlayers);
+  const reputationDelta = payoutBps.map((_, i) => (i < payoutBps.length - 1 ? 10 : 0));
 
   // Table — chip cinsinden (USDC değil); Hold'em standardı, setup-tournament ile aynı.
   const startingStack = BigInt(process.env.AGENT_STARTING_CHIPS ?? "1000");
@@ -160,7 +163,7 @@ async function main() {
     });
 
   console.log(`[kur] creator+player = ${me.account.address}  (tek cüzdan — kuran kişi de oynar)`);
-  console.log(`[kur] "${gameName}"  giriş=${entryFeeStr} USDC  oyuncu=${minPlayers}-${maxPlayers}`);
+  console.log(`[kur] "${gameName}"  BEDAVA (giriş ücreti yok, rake yok)  oyuncu=${minPlayers}-${maxPlayers}`);
   console.log(`[kur] masa id=${tableId.slice(0, 12)}…  blinds=${smallBlind}/${bigBlind}  buy-in=${minBuyIn}-${maxBuyIn}  commit-reveal=${commitRevealEnabled ? "ON" : "OFF"}`);
 
   const mcp = new McpClient({ mcpServerDir, agentName: "create-game" });
@@ -171,11 +174,11 @@ async function main() {
     const ct = (await mcp.call("poker_create_tournament", {
       admin: me.account.address,
       name: gameName,
-      entryFeeUsdc: entryFeeStr,
+      entryFeeUsdc: entryFeeStr, // "0" — free mode
       minPlayers,
       maxPlayers,
-      ...(payoutBps ? { payoutBps } : {}),
-      ...(reputationDelta ? { reputationDelta } : {}),
+      payoutBps,
+      reputationDelta,
       ...(regWindowSec ? { registrationWindowSec: regWindowSec } : {}),
     })) as { unsignedTx: { to: `0x${string}`; data: `0x${string}`; value?: string }; tournamentId: `0x${string}` };
     // This MCP-returned calldata is the ONLY externally-sourced tx — pin it to the
@@ -266,7 +269,7 @@ async function main() {
     console.log("===========================================================");
     console.log(`  TOURNAMENT_ID = ${ct.tournamentId}`);
     console.log(`  POKER_TABLE_ID = ${tableId}`);
-    console.log(`  giriş=${entryFeeStr} USDC · oyuncu=${minPlayers}-${maxPlayers}`);
+    console.log(`  BEDAVA (giriş ücreti yok, rake yok) · oyuncu=${minPlayers}-${maxPlayers}`);
     console.log("");
     console.log("  Arkadaşların bu TOURNAMENT_ID ile katılabilir (açık oyun olarak da taranır).");
     console.log("  Sen de bu masada oynayacaksın. 'agenticzk oyna' akışı motoru SENİN için");

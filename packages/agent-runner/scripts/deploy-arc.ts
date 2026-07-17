@@ -73,9 +73,19 @@ const ARC_VALIDATION_REGISTRY: Address = "0x8004Cb1BF31DAf7788923b405b754f57acEB
 const ARC_USDC: Address = "0x3600000000000000000000000000000000000000";
 const ZERO_ADDR: Address = "0x0000000000000000000000000000000000000000";
 
-// Rake parametreleri (DeployMS8 production konfigi)
-const HOUSE_RAKE_BPS = 100n;        // %1
-const ORGANIZER_RAKE_BPS = 100n;    // %1
+// Fun-mode (2026-07-16): the game is FREE — rake=0, entry=0, on-chain points only
+// (no money at stake → not gambling). Default ON; set POKER_FREE_MODE=0 ONLY for a
+// legacy paid-mode deploy (regression/rollback). Free-mode is INHERENTLY a
+// registry-first/production deploy: the orchestrator ctor requires a non-zero
+// PointsRegistry, and PointsRegistry itself requires a real (protocolRegistry,
+// version) — so a gate-disabled local bootstrap CANNOT be free-mode (hard error below).
+const FREE_MODE = process.env.POKER_FREE_MODE !== "0";
+
+// Rake parametreleri — free-mode forces 0 (the orchestrator ctor reverts
+// InvalidBpsConfig if freeMode && (houseRakeBps!=0 || organizerRakeBps!=0)).
+// Legacy paid deploy (POKER_FREE_MODE=0) keeps the DeployMS8 %1+%1 production config.
+const HOUSE_RAKE_BPS = FREE_MODE ? 0n : 100n;        // free: 0 · legacy: %1
+const ORGANIZER_RAKE_BPS = FREE_MODE ? 0n : 100n;    // free: 0 · legacy: %1
 
 // .env yükleme tek otorite: `import "../src/load-env.js"` (yukarıda) — canonical
 // packages/agent-runner/.env'i CWD-bağımsız ÖNCE yükler, repo-root .env'i
@@ -256,6 +266,9 @@ const DEPLOY_LABEL_TO_ENV: Record<string, string> = {
     HandFlowRouter: "POKER_HAND_FLOW_ROUTER",
     CardPointLookup: "POKER_CARD_POINT_LOOKUP",
     ShowdownInvoker: "POKER_SHOWDOWN_INVOKER",
+    // Fun-mode (2026-07-16) — the on-chain points ladder + voluntary x402 donation router.
+    PointsRegistry: "POKER_POINTS_REGISTRY",
+    DonationRouter: "POKER_DONATION_ROUTER",
     // ZK Shuffle Gas (2026-05-21) — the single 418-signal ShuffleEncrypt52Verifier
     // was split into 4 verifiers (round-specific first/mid/last + deck_commit).
     ShuffleFirst52Verifier: "SHUFFLE_FIRST_VERIFIER",
@@ -578,6 +591,11 @@ async function main() {
     const cpArt = loadArtifact("CardPointLookup");
     const siArt = loadArtifact("ShowdownInvoker");
     const orchArt = loadArtifact("TournamentOrchestrator");
+    // Fun-mode (2026-07-16) — PointsRegistry (on-chain ladder) is deployed on every
+    // free-mode run; DonationRouter (voluntary x402 donation) only when a treasury is
+    // available. Loading their artifacts also auto-populates BYTECODE_HASHES for HC#11.
+    const prArt = FREE_MODE ? loadArtifact("PointsRegistry") : null;
+    const drArt = FREE_MODE ? loadArtifact("DonationRouter") : null;
 
     console.log(`[pre] All artifacts loaded from ${OUT_DIR}\n`);
     console.log(`--- Deploy sequence ---`);
@@ -612,6 +630,8 @@ async function main() {
         cardPointLookup: resumeEnv("RESUME_POKER_CARD_POINT_LOOKUP"),
         showdownInvoker: resumeEnv("RESUME_POKER_SHOWDOWN_INVOKER"),
         orchestrator: resumeEnv("RESUME_POKER_ORCHESTRATOR"),
+        pointsRegistry: resumeEnv("RESUME_POKER_POINTS_REGISTRY"),
+        donationRouter: resumeEnv("RESUME_POKER_DONATION_ROUTER"),
     };
 
     // C-2 (deep audit 2026-06-29, HIGH-1/2) — resolve the HC#11 registry binding
@@ -781,8 +801,9 @@ async function main() {
         { resumeAddr: RESUME.showdownInvoker },
     );
 
-    // 12. TournamentOrchestrator — DeployMS8 production konfigi
-    //     (finalize-rake %1+%1, isPublicUsdcOnly=true)
+    // 12. TournamentOrchestrator — fun-mode config (FREE_MODE default):
+    //     rake=0, isPublicUsdcOnly=false, freeMode=true, pointsRegistry bound.
+    //     Legacy paid config (POKER_FREE_MODE=0): finalize-rake %1+%1, isPublicUsdcOnly=true.
     //
     // HC#11 versioning gate (BLOCKER-1 fix, 2026-05-30). `protocolRegistry` +
     // `protocolVersion` are IMMUTABLE on the orchestrator (set once at
@@ -870,18 +891,101 @@ async function main() {
         );
     }
 
+    // ── Fun-mode (2026-07-16): PointsRegistry + DonationRouter, deployed BEFORE the
+    //    orchestrator (which binds the PointsRegistry address as an immutable ctor arg).
+    //
+    // Free-mode is INHERENTLY a registry-first/production deploy: the PointsRegistry ctor
+    // reverts RegistryRequired/InvalidRegistryBinding on a zero registry+version, and the
+    // orchestrator ctor reverts InvalidBpsConfig when freeMode && pointsRegistry==0. A
+    // gate-disabled local bootstrap (protocolRegistryArg==0) therefore CANNOT be free-mode
+    // — fail LOUD here instead of letting the PointsRegistry deploy tx revert opaquely.
+    let pointsRegistry: Address = ZERO_ADDR;
+    let donationRouter: Address = ZERO_ADDR;
+    let donationTreasury: Address = ZERO_ADDR; // published so the donate path can verify router.treasury() (adversarial-review #1)
+    let donationRouterCodeHash = "";            // keccak of the router's ON-CHAIN runtime code — published so poker_donate authenticates the exact deployed bytecode (Codex-review 2026-07-16, BLOCKER-1)
+    if (FREE_MODE) {
+        if (binding.gateDisabled || protocolRegistryArg.toLowerCase() === ZERO_ADDR.toLowerCase()) {
+            throw new Error(
+                "[fun-mode] POKER_FREE_MODE requires a registry-first (production) deploy: the PointsRegistry " +
+                "ctor needs a real (protocolRegistry, version) and the orchestrator ctor requires pointsRegistry!=0. " +
+                "Deploy ProtocolRegistry first (deploy-protocol-registry.ts --mode=registry-only) then set " +
+                "POKER_PROTOCOL_REGISTRY + REQUIRE_PROTOCOL_REGISTRY=1 — or pass POKER_FREE_MODE=0 for a legacy paid deploy.",
+            );
+        }
+        // PointsRegistry(protocolRegistry, protocolVersion) — authoritative on-chain ladder.
+        // Auth is resolved at award-time via isReadyForNewGamesFor(orchestrator), so it does
+        // NOT need the orchestrator address at construction and can be deployed here.
+        pointsRegistry = await deploy(
+            prArt!,
+            [protocolRegistryArg, protocolVersionArg],
+            "PointsRegistry",
+            { resumeAddr: RESUME.pointsRegistry },
+        );
+
+        // DonationRouter(usdc, treasury) — voluntary x402 donations to the fixed project
+        // treasury (never a player/winner). Treasury defaults to ADMIN_ADDRESS (project
+        // wallet); override with POKER_DONATION_TREASURY. Skipped only if no treasury.
+        const DONATION_TREASURY = ((process.env.POKER_DONATION_TREASURY as Address) || ADMIN_ADDRESS) as Address;
+        if (DONATION_TREASURY && DONATION_TREASURY.toLowerCase() !== ZERO_ADDR.toLowerCase()) {
+            // B2 (Codex gpt-5.6-sol 2026-07-16) — the DonationRouter is ALWAYS deployed
+            // FRESH from the audited `drArt` artifact (NO resume). Resuming an arbitrary
+            // address was the rogue-router vector: a resumed address could be an ABI-
+            // compatible impostor with honest getters but a malicious donate(). Deploying
+            // it ourselves from the compiled artifact guarantees the on-chain code IS the
+            // audited router (only its immutables — token/treasury — are set by our ctor
+            // args, which is why its code-hash can't be matched to the placeholder-
+            // immutable artifact hash and must be published from the live deploy). The
+            // published codehash below is therefore the audited code, so MCP's
+            // getBytecode==codehash check anchors donations to known-good bytecode.
+            donationRouter = await deploy(
+                drArt!,
+                [ARC_USDC, DONATION_TREASURY],
+                "DonationRouter",
+                // intentionally NO resumeAddr — always fresh (B2 rogue-router closure)
+            );
+            donationTreasury = DONATION_TREASURY;
+            // Belt-and-suspenders: verify the freshly-deployed router's immutables read
+            // back exactly as constructed (rejects any RPC/deploy anomaly before publish).
+            const DR_VIEW = [
+                { type: "function", name: "token", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+                { type: "function", name: "treasury", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+            ] as const;
+            const drToken = (await publicClient.readContract({ address: donationRouter, abi: DR_VIEW, functionName: "token" })) as Address;
+            const drTreasury = (await publicClient.readContract({ address: donationRouter, abi: DR_VIEW, functionName: "treasury" })) as Address;
+            if (drToken.toLowerCase() !== ARC_USDC.toLowerCase() || drTreasury.toLowerCase() !== DONATION_TREASURY.toLowerCase()) {
+                throw new Error(`[fun-mode] DonationRouter immutable mismatch after deploy — token=${drToken} (want ${ARC_USDC}) treasury=${drTreasury} (want ${DONATION_TREASURY}); refusing to publish.`);
+            }
+            // Publish the router's ON-CHAIN runtime code-hash so poker_donate can
+            // authenticate the EXACT deployed bytecode (a rogue router with a different
+            // donate() has different code → different code-hash → rejected before signing).
+            const drCode = await publicClient.getBytecode({ address: donationRouter });
+            donationRouterCodeHash = drCode ? keccak256(drCode) : "";
+            if (!donationRouterCodeHash) {
+                throw new Error("[fun-mode] could not read DonationRouter on-chain code to publish its code-hash; refusing (poker_donate authentication would be unenforceable).");
+            }
+            console.log(`[fun-mode] DonationRouter deployed fresh @ ${donationRouter} (treasury=${DONATION_TREASURY}, codehash=${donationRouterCodeHash.slice(0, 10)}…).`);
+        } else {
+            // M3 (Codex gpt-5.6-sol 2026-07-16) — the "skipping" warning belongs HERE (no
+            // treasury → the router is genuinely NOT deployed), not inside the success
+            // branch above where it printed a false "skipping" after a successful deploy.
+            console.warn("[fun-mode] no POKER_DONATION_TREASURY / ADMIN_ADDRESS — skipping DonationRouter (x402 donation disabled).");
+        }
+    }
+
     const orchestrator = await deploy(
         orchArt,
         [
             ARC_IDENTITY_REGISTRY,
             ARC_VALIDATION_REGISTRY,
-            ADMIN_ADDRESS,                    // houseTreasury
-            HOUSE_RAKE_BPS,
-            ORGANIZER_RAKE_BPS,
-            true,                             // isPublicUsdcOnly
+            ADMIN_ADDRESS,                    // houseTreasury (unused when rake=0)
+            HOUSE_RAKE_BPS,                   // free: 0
+            ORGANIZER_RAKE_BPS,               // free: 0
+            !FREE_MODE,                       // isPublicUsdcOnly — false in free mode (no USDC entry)
             ARC_USDC,                         // publicUsdcAddress
             protocolRegistryArg,              // protocolRegistry — HC#11 gate (env POKER_PROTOCOL_REGISTRY; ZERO_ADDR = gate disabled for local/testnet)
             protocolVersionArg,               // protocolVersion — uint64 (env POKER_PROTOCOL_VERSION_UINT; must be >0 when registry set)
+            FREE_MODE,                        // freeMode — the game is free, points only
+            pointsRegistry,                   // pointsRegistry — on-chain ladder (required non-zero when freeMode)
         ],
         "TournamentOrchestrator",
         { resumeAddr: RESUME.orchestrator, gas: 12_000_000n },
@@ -912,6 +1016,42 @@ async function main() {
             );
         }
         console.log(`[C-2] TableSystem gate ${binding.gateDisabled ? "DISABLED (local/testnet)" : "ARMED"} — protocolRegistry=${tsReg} protocolVersion=${tsVer} (matches orchestrator).`);
+    }
+
+    // Fun-mode post-deploy assert (2026-07-16, mirrors the C-2 pattern) — verify the
+    // orchestrator shipped with freeMode + the deployed PointsRegistry actually bound as
+    // immutables, catching a mis-wired free-mode deploy BEFORE any tournament is created.
+    if (FREE_MODE) {
+        const funAbi = [
+            { type: "function", name: "freeMode", stateMutability: "view", inputs: [], outputs: [{ type: "bool" }] },
+            { type: "function", name: "pointsRegistry", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+        ] as const;
+        const onFree = (await publicClient.readContract({ address: orchestrator, abi: funAbi, functionName: "freeMode" })) as boolean;
+        const onPts = (await publicClient.readContract({ address: orchestrator, abi: funAbi, functionName: "pointsRegistry" })) as Address;
+        if (!onFree) {
+            throw new Error(`[fun-mode] orchestrator.freeMode()==false on a free-mode deploy — mis-wired ctor; refusing.`);
+        }
+        if (onPts.toLowerCase() !== pointsRegistry.toLowerCase()) {
+            throw new Error(`[fun-mode] orchestrator.pointsRegistry()=${onPts} != deployed PointsRegistry=${pointsRegistry}; refusing.`);
+        }
+        // adversarial-review #5 — the ADDRESS matching is not enough: verify the ladder
+        // is bound to the SAME (protocolRegistry, protocolVersion) as the orchestrator.
+        // A PointsRegistry bound to a different registry/version would make its
+        // isReadyForNewGamesFor(orchestrator) gate return false → EVERY award silently
+        // no-ops (try/catch swallows it) and the ladder never records a point.
+        const prBindAbi = [
+            { type: "function", name: "protocolRegistry", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+            { type: "function", name: "protocolVersion", stateMutability: "view", inputs: [], outputs: [{ type: "uint64" }] },
+        ] as const;
+        const prReg = (await publicClient.readContract({ address: pointsRegistry, abi: prBindAbi, functionName: "protocolRegistry" })) as Address;
+        const prVer = (await publicClient.readContract({ address: pointsRegistry, abi: prBindAbi, functionName: "protocolVersion" })) as bigint;
+        if (prReg.toLowerCase() !== protocolRegistryArg.toLowerCase() || prVer !== protocolVersionArg) {
+            throw new Error(
+                `[fun-mode] PointsRegistry binding mismatch — PointsRegistry.protocolRegistry()=${prReg}/v${prVer} ` +
+                `but orchestrator binds registry=${protocolRegistryArg}/v${protocolVersionArg}. Every award would silently no-op; refusing.`,
+            );
+        }
+        console.log(`[fun-mode] orchestrator ARMED — freeMode=true pointsRegistry=${onPts} (registry ${prReg}/v${prVer}) donationRouter=${donationRouter}`);
     }
 
     // ─── Çıktı ────────────────────────────────────────────────────────────
@@ -950,6 +1090,9 @@ async function main() {
             POKER_HAND_FLOW_ROUTER: handFlowRouter,
             POKER_CARD_POINT_LOOKUP: cardPointLookup,
             POKER_SHOWDOWN_INVOKER: showdownInvoker,
+            // Fun-mode (2026-07-16) — auto-synced into the runtime env by buildKeyValues.
+            ...(FREE_MODE ? { POKER_POINTS_REGISTRY: pointsRegistry } : {}),
+            ...(donationRouter.toLowerCase() !== ZERO_ADDR.toLowerCase() ? { POKER_DONATION_ROUTER: donationRouter, POKER_DONATION_TREASURY: donationTreasury } : {}),
             SHUFFLE_FIRST_VERIFIER: shuffleFirstVerifier,
             SHUFFLE_MID_VERIFIER: shuffleMidVerifier,
             SHUFFLE_LAST_VERIFIER: shuffleLastVerifier,
@@ -963,9 +1106,12 @@ async function main() {
         bytecodeHashes: BYTECODE_HASHES,
         circuitSetManifest, // null if packages/circuits/build/circuit-set-manifest.json yoksa
         config: {
-            isPublicUsdcOnly: true,
+            freeMode: FREE_MODE,
+            isPublicUsdcOnly: !FREE_MODE,
             HOUSE_RAKE_BPS: Number(HOUSE_RAKE_BPS),
             ORGANIZER_RAKE_BPS: Number(ORGANIZER_RAKE_BPS),
+            // Codex-review BLOCKER-1 — the donate path authenticates the router against this.
+            ...(donationRouterCodeHash ? { donationRouterCodeHash } : {}),
         },
     };
 

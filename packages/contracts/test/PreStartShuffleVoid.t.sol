@@ -77,7 +77,7 @@ contract PreStartShuffleVoidTest is Test {
         tourney = new TournamentOrchestrator(
             address(identity), address(0),
             address(0), 0, 0, false, address(0),
-            address(0), 0
+            address(0), 0, false, address(0)
         );
         ts = new TableSystem(address(identity), address(0), 0);
         ts.setBetSystem(address(new MockBetSystem()));

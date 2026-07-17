@@ -29,6 +29,18 @@ export function buildKeyValues(latest: any): Record<string, string> {
     if (latest.protocolRegistry && /^0x[a-fA-F0-9]{40}$/.test(latest.protocolRegistry)) {
         kv.POKER_PROTOCOL_REGISTRY = latest.protocolRegistry;
     }
+    // B5 (Codex gpt-5.6-sol 2026-07-16) — the DonationRouter's ON-CHAIN runtime
+    // code-hash (bytes32, published in latest.config by deploy-arc). poker_donate
+    // authenticates the router's deployed bytecode against this before signing a
+    // donation, so a config-poisoned rogue router (different code) is rejected. It is
+    // a 64-hex bytes32 (NOT a 40-hex address), so it is emitted explicitly here rather
+    // than by the address pick() loop. Emitting it from buildKeyValues (not only
+    // buildRuntimeEnv) is what lets it reach the MCP env via .mcp.json.example —
+    // without it, poker_donate fails CLOSED for every onboarded user (B5 / rpc-1).
+    const drCodeHash = latest?.config?.donationRouterCodeHash;
+    if (typeof drCodeHash === "string" && /^0x[a-fA-F0-9]{64}$/.test(drCodeHash)) {
+        kv.POKER_DONATION_ROUTER_CODEHASH = drCodeHash;
+    }
     return kv;
 }
 
@@ -59,6 +71,8 @@ export function buildRuntimeEnv(latest: any): Record<string, string> {
     }
     const semver = rel?.semver ?? latest?.protocolVersion;
     if (semver) kv.PROTOCOL_VERSION_SEMVER = String(semver);
+    // POKER_DONATION_ROUTER_CODEHASH is emitted by buildKeyValues (B5, 2026-07-16) so
+    // it reaches BOTH the runtime env and the MCP example — see buildKeyValues above.
     return kv;
 }
 

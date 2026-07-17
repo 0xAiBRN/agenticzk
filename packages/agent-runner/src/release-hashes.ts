@@ -33,15 +33,28 @@ import { withReadRetry } from "./arc-tx.js";
 // Bytecode + verifier set hashes (D6-01/HIGH-4)
 // -----------------------------------------------------------------------------
 
-/// The 14 core contracts whose `deployedBytecodeHash` binds this release. Keys
+/// The 15 core contracts whose `deployedBytecodeHash` binds this release. Keys
 /// are the `latest.json.bytecodeHashes` map keys (loadArtifact contract names),
 /// NOT the `contracts[]` env-key names. Fixed ordering => deterministic +
 /// audit-reproducible.
+///
+/// Fun-mode (2026-07-16): PointsRegistry is HC#11-bound here because it holds the
+/// CANONICAL on-chain points ladder — a swapped PointsRegistry (even one that binds
+/// the same registry+version, which its own ctor gate cannot detect) could forge
+/// scores. Binding its bytecode into the manifest closes that silent-swap gap. The
+/// DonationRouter is intentionally NOT bound: it never touches game funds (it is a
+/// standalone leaf, referenced by no contract), so full HC#11 binding is unnecessary.
+/// Its residual risk (a config-poisoned rogue router forwarding VOLUNTARY donations
+/// to an attacker treasury — never a player/winner) is closed at the DONATE PATH,
+/// which MUST verify `router.treasury() == published POKER_DONATION_TREASURY`
+/// (latest.json) before signing — see the poker_donate MCP tool + agent boot check
+/// (adversarial-review 2026-07-16, #1). Not always deployed (skipped if no treasury).
 export const BYTECODE_MANIFEST_KEYS = [
   "TournamentOrchestrator", "TableSystem", "BetSystem", "DealSystem",
   "DecryptSystem", "ShowdownSystem", "ShowdownInvoker", "HandFlowRouter",
   "CardPointLookup", "ShuffleFirst52Verifier", "ShuffleMid52Verifier",
   "ShuffleLast52Verifier", "DeckCommitVerifier", "DecryptVerifier",
+  "PointsRegistry",
 ] as const;
 
 /// The 5 ZK verifier contracts whose `deployedBytecodeHash` binds the verifier set.
@@ -61,8 +74,17 @@ export function computeBytecodeManifestHash(latestJson: any): Hex {
       "[hash] latest.json.bytecodeHashes yok — deploy-arc.ts manifest enrichment ile redeploy gerekir",
     );
   }
+  // Fun-mode (2026-07-16, adversarial-review #6): PointsRegistry is only deployed in
+  // free mode. Derive the key set from the DEPLOYMENT's own mode (config.freeMode)
+  // so a legacy paid deploy (freeMode===false, no PointsRegistry) doesn't HARD-FAIL
+  // on a missing key — and so deploy/boot-verify/doctor all agree (they all pass the
+  // same latest.json). Absent/true config ⇒ free ⇒ PointsRegistry bound (matches the
+  // golden vector). Only an explicit config.freeMode===false drops it.
+  const manifestKeys = latestJson?.config?.freeMode === false
+    ? BYTECODE_MANIFEST_KEYS.filter((k) => k !== "PointsRegistry")
+    : BYTECODE_MANIFEST_KEYS;
   const pieces: Hex[] = [];
-  for (const name of BYTECODE_MANIFEST_KEYS) {
+  for (const name of manifestKeys) {
     const bch = map[name]?.deployedBytecodeHash as string | undefined;
     if (!bch || !/^0x[0-9a-f]{64}$/i.test(bch)) {
       throw new Error(`[hash] bytecodeHashes.${name}.deployedBytecodeHash eksik/geçersiz`);
@@ -136,6 +158,13 @@ export interface RulesetConstants {
   voidStreakEliminationThreshold: number; // DealSystem.VOID_STREAK_ELIMINATION_THRESHOLD (uint8)
   timeBankUnitSeconds: bigint;            // BetSystem.TIME_BANK_UNIT_SECONDS (uint64)
   timeBankMaxUnits: number;               // BetSystem.TIME_BANK_MAX_UNITS (uint8)
+  // Fun-mode (2026-07-16, adversarial-review #2/#7): the freeMode immutable is the
+  // "no-money / not-gambling" property. It is NOT captured by bytecodeManifestHash
+  // (that hashes the ARTIFACT deployed-bytecode whose immutables are placeholders,
+  // identical whether freeMode ships true or false) and only correlates with — but
+  // is not equal to — isPublicUsdcOnly. Bind it LIVE so a paid↔free flip cannot be
+  // paper-versioned (HC#11). Read from the orchestrator freeMode() getter.
+  freeMode: boolean;                      // TournamentOrchestrator.freeMode (bool)
 }
 
 /// The address map readContractConstants needs (the 5 system contracts whose
@@ -224,6 +253,8 @@ export async function readContractConstants(
   const voidStreakEliminationThreshold = await read(deal, "VOID_STREAK_ELIMINATION_THRESHOLD", "uint8");
   const timeBankUnitSeconds = await read(bet, "TIME_BANK_UNIT_SECONDS", "uint64");
   const timeBankMaxUnits = await read(bet, "TIME_BANK_MAX_UNITS", "uint8");
+  // Fun-mode (2026-07-16, adversarial-review #2/#7) — bind the no-money property live.
+  const freeMode = await read(orch, "freeMode", "bool");
 
   return {
     houseRakeBps: BigInt(houseRakeBps),
@@ -246,6 +277,7 @@ export async function readContractConstants(
     voidStreakEliminationThreshold: Number(voidStreakEliminationThreshold),
     timeBankUnitSeconds: BigInt(timeBankUnitSeconds),
     timeBankMaxUnits: Number(timeBankMaxUnits),
+    freeMode: Boolean(freeMode),
   };
 }
 
@@ -287,6 +319,11 @@ export function computeRulesetHash(
       { type: "uint8" },   // VOID_STREAK_ELIMINATION_THRESHOLD (DealSystem)
       { type: "uint64" },  // TIME_BANK_UNIT_SECONDS           (BetSystem)
       { type: "uint8" },   // TIME_BANK_MAX_UNITS              (BetSystem)
+      // Fun-mode (2026-07-16, adversarial-review #2/#7) — appended AFTER the M2 suffix
+      // so the prior frozen ordering is preserved; the golden vector necessarily
+      // changes and is re-pinned in the test. Binds the "no-money / not-gambling"
+      // property so a paid↔free flip can never be paper-versioned (HC#11).
+      { type: "bool" },    // freeMode (TournamentOrchestrator)
     ],
     [
       BigInt(chainId), semver,
@@ -299,6 +336,7 @@ export function computeRulesetHash(
       rc.slashTimeoutThresholdShuffle, rc.slashTimeoutThresholdAction, rc.slashTimeoutThresholdDecrypt,
       rc.voidStreakEliminationThreshold,
       rc.timeBankUnitSeconds, rc.timeBankMaxUnits,
+      rc.freeMode,
     ],
   ));
 }

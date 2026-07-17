@@ -48,6 +48,11 @@ const REQUIRED_CONTRACT_ENVS = [
     "POKER_SHOWDOWN_INVOKER",
     "POKER_HAND_FLOW_ROUTER",
     "POKER_CARD_POINT_LOOKUP",
+    // NOTE: POKER_POINTS_REGISTRY is NOT unconditionally required — it exists only in
+    // free mode. It is required-checked conditionally after the manifest is loaded
+    // (adversarial-review #6) so a legacy paid deploy (config.freeMode===false) does
+    // not hard-fail. Its bytecode/address are still cross-checked via ENV_TO_MANIFEST +
+    // MANIFEST_TO_ARTIFACT (which skip gracefully when the address is absent).
     "USDC_ADDRESS",
     "IDENTITY_REGISTRY",
 ] as const;
@@ -63,6 +68,8 @@ const ENV_TO_MANIFEST: Record<string, string> = {
     POKER_SHOWDOWN_INVOKER: "POKER_SHOWDOWN_INVOKER",
     POKER_HAND_FLOW_ROUTER: "POKER_HAND_FLOW_ROUTER",
     POKER_CARD_POINT_LOOKUP: "POKER_CARD_POINT_LOOKUP",
+    // Fun-mode (2026-07-16) — PointsRegistry is HC#11 bytecode-bound (BYTECODE_MANIFEST_KEYS).
+    POKER_POINTS_REGISTRY: "POKER_POINTS_REGISTRY",
 };
 
 // Manifest contract key → bytecodeHashes key (loadArtifact name) mapping.
@@ -76,6 +83,7 @@ const MANIFEST_TO_ARTIFACT: Record<string, string> = {
     POKER_SHOWDOWN_INVOKER: "ShowdownInvoker",
     POKER_HAND_FLOW_ROUTER: "HandFlowRouter",
     POKER_CARD_POINT_LOOKUP: "CardPointLookup",
+    POKER_POINTS_REGISTRY: "PointsRegistry",
 };
 
 // B5a (Codex second-opinion 2026-06-06 BLOCKER) — the 5 ZK verifiers are the
@@ -217,6 +225,25 @@ async function main() {
         } catch (e: any) {
             checks.push({ name: "manifest:latest.json", status: "fail", detail: `parse error: ${e.message}` });
             exitCode = 1;
+        }
+    }
+
+    // Fun-mode (2026-07-16, adversarial-review #6) — POKER_POINTS_REGISTRY is required
+    // ONLY when the deployment is free mode (config.freeMode !== false). A legacy paid
+    // deploy has no PointsRegistry, so requiring it there would false-fail doctor.
+    {
+        const isFree = manifest?.config?.freeMode !== false; // absent/true ⇒ free
+        const pr = process.env.POKER_POINTS_REGISTRY;
+        if (isFree) {
+            if (!pr || !/^0x[a-fA-F0-9]{40}$/.test(pr)) {
+                checks.push({ name: "env:POKER_POINTS_REGISTRY", status: "fail", detail: pr ? "geçersiz format" : "set değil (free mode requires it)" });
+                exitCode = 1;
+            } else {
+                checks.push({ name: "env:POKER_POINTS_REGISTRY", status: "ok", detail: pr });
+                envValues["POKER_POINTS_REGISTRY"] = pr;
+            }
+        } else {
+            checks.push({ name: "env:POKER_POINTS_REGISTRY", status: "warn", detail: "legacy paid deploy — PointsRegistry not deployed (skipped)" });
         }
     }
 
@@ -852,6 +879,79 @@ async function main() {
                         decryptSystem: envValues.POKER_DECRYPT_SYSTEM as Address,
                     });
                     hashAssert("rulesetHash", computeRulesetHash(rcLive, ARC_CHAIN_ID, SEMVER), active.rulesetHash);
+
+                    // B1 (Codex gpt-5.6-sol 2026-07-16) — the bytecodeManifestHash key
+                    // set (whether PointsRegistry is bound) is selected from the LOCAL
+                    // manifest.config.freeMode, whereas rulesetHash binds the LIVE
+                    // orchestrator.freeMode. If they disagree, a free-mode orchestrator
+                    // could ship a paid-shaped manifest that OMITS PointsRegistry (a
+                    // swapped/rogue ladder would then go undetected by the manifest).
+                    // Hard-fail on the mismatch so manifest membership can never be
+                    // paper-decoupled from what the contract actually is.
+                    const liveFree = rcLive.freeMode;
+                    const localFree = manifest?.config?.freeMode !== false; // absent/true ⇒ free
+                    if (liveFree !== localFree) {
+                        checks.push({
+                            name: "versioning:freeMode-coherence",
+                            status: "fail",
+                            detail: `live orchestrator.freeMode=${liveFree} ≠ latest.json.config.freeMode=${manifest?.config?.freeMode} — bytecodeManifestHash key set is decoupled from reality (B1)`,
+                        });
+                        exitCode = 1;
+                    } else {
+                        checks.push({ name: "versioning:freeMode-coherence", status: "ok", detail: `freeMode=${liveFree} (live == manifest)` });
+                    }
+                    // B1 — in free mode the manifest MUST bind the SAME PointsRegistry the
+                    // live orchestrator actually awards to. Verify orchestrator.pointsRegistry()
+                    // == manifest.contracts.POKER_POINTS_REGISTRY (whose runtime bytecode hash
+                    // the loop above already matched). Otherwise a deploy could bind ladder-A's
+                    // bytecode+address in the manifest while wiring the orchestrator to ladder-B.
+                    if (liveFree) {
+                        try {
+                            const livePR = (await client.readContract({
+                                address: envValues.POKER_ORCHESTRATOR as Address,
+                                abi: [{ type: "function", name: "pointsRegistry", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] }],
+                                functionName: "pointsRegistry",
+                            })) as Address;
+                            const manPR = (manifest?.contracts?.POKER_POINTS_REGISTRY ?? "") as string;
+                            if (!manPR || livePR.toLowerCase() !== manPR.toLowerCase()) {
+                                checks.push({
+                                    name: "versioning:pointsRegistry-binding",
+                                    status: "fail",
+                                    detail: `live orchestrator.pointsRegistry()=${livePR} ≠ manifest POKER_POINTS_REGISTRY=${manPR || "(absent)"} — the bytecode-verified ladder is NOT the one the orchestrator awards to (B1)`,
+                                });
+                                exitCode = 1;
+                            } else {
+                                // B1 round-2 (Codex gpt-5.6-sol 2026-07-17) — doctor's artifact
+                                // compare deliberately MASKS immutable bytes, so a genuine
+                                // PointsRegistry CLONE bound to the WRONG (registry, version) would
+                                // pass the bytecode/address checks yet reject EVERY award at its
+                                // canonical-writer gate → every finisher silently scores zero. Verify
+                                // the ladder's on-chain immutables match the orchestrator's binding.
+                                const IMM_ABI = [
+                                    { type: "function", name: "protocolRegistry", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+                                    { type: "function", name: "protocolVersion", stateMutability: "view", inputs: [], outputs: [{ type: "uint64" }] },
+                                ] as const;
+                                const [prReg, prVer, orchVer2] = await Promise.all([
+                                    client.readContract({ address: livePR, abi: IMM_ABI, functionName: "protocolRegistry" }) as Promise<Address>,
+                                    client.readContract({ address: livePR, abi: IMM_ABI, functionName: "protocolVersion" }) as Promise<bigint>,
+                                    client.readContract({ address: envValues.POKER_ORCHESTRATOR as Address, abi: IMM_ABI, functionName: "protocolVersion" }) as Promise<bigint>,
+                                ]);
+                                const wantReg = (envValues.POKER_PROTOCOL_REGISTRY ?? manifest?.protocolRegistry ?? "") as string;
+                                if (wantReg && prReg.toLowerCase() !== wantReg.toLowerCase()) {
+                                    checks.push({ name: "versioning:pointsRegistry-binding", status: "fail", detail: `PointsRegistry.protocolRegistry()=${prReg} ≠ POKER_PROTOCOL_REGISTRY=${wantReg} — ladder bound to a DIFFERENT registry; awards would revert (B1)` });
+                                    exitCode = 1;
+                                } else if (prVer !== orchVer2) {
+                                    checks.push({ name: "versioning:pointsRegistry-binding", status: "fail", detail: `PointsRegistry.protocolVersion()=${prVer} ≠ orchestrator.protocolVersion()=${orchVer2} — ladder bound to the WRONG version; every award would revert at the canonical-writer gate → silent zero (B1)` });
+                                    exitCode = 1;
+                                } else {
+                                    checks.push({ name: "versioning:pointsRegistry-binding", status: "ok", detail: `orchestrator.pointsRegistry()=${livePR.slice(0, 10)}… == manifest; ladder immutables (registry+version=${prVer}) match the orchestrator` });
+                                }
+                            }
+                        } catch (pe: any) {
+                            checks.push({ name: "versioning:pointsRegistry-binding", status: "fail", detail: `cannot read orchestrator.pointsRegistry()/immutables: ${pe.shortMessage ?? pe.message}` });
+                            exitCode = 1;
+                        }
+                    }
                 } else {
                     checks.push({
                         name: "versioning:rulesetHash",

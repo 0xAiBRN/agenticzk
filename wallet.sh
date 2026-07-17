@@ -66,8 +66,8 @@ cat <<EOF
   Cüzdan adresin (PUBLIC):
       $ADDR
 
-  Oynamadan önce biraz test-USDC gerek (giriş ücreti + gas):
-    → https://faucet.circle.com  → ağ: "Arc Sepolia" → adresi yapıştır → ~10 USDC al
+  Oyun BEDAVA (giriş ücreti yok) — sadece gas için biraz test-USDC gerek:
+    → https://faucet.circle.com  → ağ: "Arc Sepolia" → adresi yapıştır → ~2 USDC al
 
 EOF
 

@@ -39,6 +39,49 @@ test("formatFeeDisclosure: fractional fee + sub-percent rake trims correctly", (
   assert.match(s, /house 0\.5% \+ organizer 0\.25%/);
 });
 
+test("formatFeeDisclosure: FREE mode (entry 0 + rake 0) → free line, no paid wording", () => {
+  const s = formatFeeDisclosure({
+    entryFee: 0n,
+    houseRakeBps: 0n,
+    organizerRakeBps: 0n,
+    totalRakeBps: 0n,
+    rulesetVerified: true,
+    semver: "0.8.0-funmode",
+  });
+  assert.match(s, /FREE — no entry fee, no rake/);
+  assert.match(s, /on-chain placement points/);
+  assert.match(s, /no money at stake/);
+  assert.match(s, /verified at boot/);
+  assert.match(s, /0\.8\.0-funmode/);
+  // MUST NOT carry the paid rake/prize-pool wording.
+  assert.doesNotMatch(s, /deducted from the prize pool/);
+  assert.doesNotMatch(s, /rake=/);
+});
+
+test("discloseFees: FREE mode reads rake==0, logs the FREE disclosure", async () => {
+  const logs: string[] = [];
+  const reader = {
+    async readContract(a: any) {
+      if (a.functionName === "HOUSE_RAKE_BPS") return 0n;
+      if (a.functionName === "ORGANIZER_RAKE_BPS") return 0n;
+      throw new Error("unexpected");
+    },
+  };
+  const d = await discloseFees({
+    reader,
+    orchestrator: ORCH,
+    entryFee: 0n,
+    rulesetVerified: true,
+    failClosed: true,
+    log: (l) => logs.push(l),
+  });
+  assert.ok(d);
+  assert.equal(d!.totalRakeBps, 0n);
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /FREE — no entry fee, no rake/);
+  assert.doesNotMatch(logs[0], /deducted from the prize pool/);
+});
+
 test("formatFeeDisclosure: entry unknown → notes contract enforcement", () => {
   const s = formatFeeDisclosure({
     entryFee: undefined,

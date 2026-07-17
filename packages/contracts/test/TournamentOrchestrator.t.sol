@@ -86,7 +86,8 @@ contract TournamentOrchestratorTest is Test {
             address(0),                          // houseTreasury (disabled)
             0, 0,                                // HOUSE / ORGANIZER BPS
             false, address(0),                   // isPublicUsdcOnly / publicUsdcAddress
-            address(0), 0                        // protocolRegistry / protocolVersion (gate disabled)
+            address(0), 0,                       // protocolRegistry / protocolVersion (gate disabled)
+            false, address(0)                    // freeMode / pointsRegistry
         );
 
         aliceAgent = identity.registerFor(ALICE, "ipfs://alice");
@@ -783,7 +784,8 @@ contract TournamentOrchestratorTest is Test {
             HOUSE,
             houseBps, orgBps,
             false, address(0),
-            address(0), 0
+            address(0), 0,
+            false, address(0)
         );
         // Refresh allowances for the new orchestrator.
         address[4] memory players = [ALICE, BOB, CAROL, DAVE];
@@ -857,7 +859,8 @@ contract TournamentOrchestratorTest is Test {
             address(0),
             HOUSE, 100, 100,    // %1 + %1 rake (would matter on finalize)
             false, address(0),
-            address(0), 0
+            address(0), 0,
+            false, address(0)
         );
         vm.prank(ALICE); token.approve(address(rakeOrch), type(uint256).max);
 

@@ -2,27 +2,30 @@
   "chainId": 5042002,
   "deployer": "0xb6eC34774308E570BBc4DE998b2C0Bc940c4905e",
   "admin": "0xb6eC34774308E570BBc4DE998b2C0Bc940c4905e",
-  "deployedAt": "2026-06-30T12:03:17.756Z",
+  "deployedAt": "2026-07-17T14:13:29.625Z",
   "protocolVersion": "0.7.0-testnet-security-c1c2",
   "status": "Active",
-  "gitCommit": "610725e3d593a970641e317b2dfb3dad035d03d6",
+  "gitCommit": "493109c5812271a445036f976f0c91ba808ff3ea",
   "gitBranch": "main",
   "gitDirty": true,
   "contracts": {
-    "POKER_ORCHESTRATOR": "0x34865acd9d116b64b6a70f14b96222ed5bfb75d6",
-    "POKER_TABLE_SYSTEM": "0x92ad238d2512a420c60454c23b915ea5455b8562",
-    "POKER_BET_SYSTEM": "0x304735b718772219d84cdb68b577b1f162f6504d",
-    "POKER_SHOWDOWN_SYSTEM": "0xec8765498aad364f993f67f184b7da5fa77046e9",
-    "POKER_DEAL_SYSTEM": "0x2a9fb393972c4b31a89410de7d411c4b5113d9e3",
-    "POKER_DECRYPT_SYSTEM": "0xf07e3f07e5a221c441bac537669143b502567976",
-    "POKER_HAND_FLOW_ROUTER": "0x97e76f9506903d8b7881a08fd8dfa77ac854aa82",
-    "POKER_CARD_POINT_LOOKUP": "0xe1844c210097f14756ac10d9cefb1219481896b4",
-    "POKER_SHOWDOWN_INVOKER": "0x6043b97eed8837f88e06e0983b6e2dd15c8cbbaf",
-    "SHUFFLE_FIRST_VERIFIER": "0x93c839c0b24f354d86b5c08b9185c5cb28834574",
-    "SHUFFLE_MID_VERIFIER": "0x9d162dbe69559697f420840d3b15c1bb786746c2",
-    "SHUFFLE_LAST_VERIFIER": "0x831ae9d6e0c64486225e2f58c8e9653713fa3e05",
-    "DECK_COMMIT_VERIFIER": "0xb56438bf14cb96f7008f3823194610a7baf7cb7d",
-    "DECRYPT_VERIFIER": "0x52c5cc2bdc5d604634ec19161833425116765917",
+    "POKER_ORCHESTRATOR": "0xcf472dcdbc670f366ebf572e643d7d798bb15e79",
+    "POKER_TABLE_SYSTEM": "0x0e96fe43ae7306e86a031fed3959634c478b128a",
+    "POKER_BET_SYSTEM": "0x215f056413d99fcf1968e3324aa0342f9719dfc0",
+    "POKER_SHOWDOWN_SYSTEM": "0xb5ae8b76952767f098d766912a8f0020d92e2b34",
+    "POKER_DEAL_SYSTEM": "0x31479b27b65ce3f9ff58fe2f2e2ab1e35d67ac5e",
+    "POKER_DECRYPT_SYSTEM": "0xb7674cdcfb9d0551ae68f9c2605de730a60e8dc1",
+    "POKER_HAND_FLOW_ROUTER": "0x25cc830a048dab0eb62d58156f93f7cdcc52505b",
+    "POKER_CARD_POINT_LOOKUP": "0xa9519293fbf8da8a4866c2b5587432c20f046aed",
+    "POKER_SHOWDOWN_INVOKER": "0x759ace2b19d37202ab56829912a0fbc6c9e5c70b",
+    "POKER_POINTS_REGISTRY": "0x4f479ed5ab89c5be8618192392aa878a0b081d5d",
+    "POKER_DONATION_ROUTER": "0x437dec41203eb07998776a36639ec298640f7642",
+    "POKER_DONATION_TREASURY": "0xb6eC34774308E570BBc4DE998b2C0Bc940c4905e",
+    "SHUFFLE_FIRST_VERIFIER": "0x5be9d4c16031577a39b63630997e81df501db54b",
+    "SHUFFLE_MID_VERIFIER": "0xe2068c34783fbcbbed8ce7b26883c68c80910850",
+    "SHUFFLE_LAST_VERIFIER": "0xb36a1dff6ecba8d1c45fa85cb3e204607035e52f",
+    "DECK_COMMIT_VERIFIER": "0xce3248448da8b89539805ee2c720572cb4e9a49e",
+    "DECRYPT_VERIFIER": "0x541c9ba36cfeb7bf92428986aa75bf662d0cf95a",
     "IDENTITY_REGISTRY": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
     "REPUTATION_REGISTRY": "0x8004B663056A597Dffe9eCcC1965A193B7388713",
     "VALIDATION_REGISTRY": "0x8004Cb1BF31DAf7788923b405b754f57acEB4272",
@@ -30,12 +33,12 @@
   },
   "bytecodeHashes": {
     "TableSystem": {
-      "creationBytecodeHash": "0xd78041aa119a9ee4d747ee6bface906034d943b19134dacc0fcb13f29f47400f",
-      "deployedBytecodeHash": "0xa6a995bbf9c9a501eedfd313cfb7b4af6e9cb82566a535cffa02832d324d2391"
+      "creationBytecodeHash": "0xf8600e493a54fab816c4dfd52c091f66da27df5ecc100669e3fcd31f652586da",
+      "deployedBytecodeHash": "0xd6e978e2767706e41b6bcdfdc5f9ab10933b99d1142cf036d7f80d5611b0150f"
     },
     "BetSystem": {
-      "creationBytecodeHash": "0xc0c3a677edb4c90f7c6f89d7303cca3dac98e73cfd0df83ee3d5b98f9d9f3b2d",
-      "deployedBytecodeHash": "0xd362106cb5d6e1a7360198cfa65645b279e41037da3e4d31cd9c8c4a295c64ea"
+      "creationBytecodeHash": "0x6da84963110753a2da40dc139a0bd8c75ca7932bc3db8cf52e15b8f2c0bc7e76",
+      "deployedBytecodeHash": "0xf34757bf8e5dcc3ed07888b9b699c735dfb4ee04554749c85184dc22dbb5c609"
     },
     "ShowdownSystem": {
       "creationBytecodeHash": "0x28a2fa3f5f3487fd154f88612f8436b1aaffc5d835ccf335eafb40a3ea432d62",
@@ -58,32 +61,40 @@
       "deployedBytecodeHash": "0x535d3eeef18a14f3d696f34382caaec0d9735475f3601814da9f9cc8ef927232"
     },
     "DealSystem": {
-      "creationBytecodeHash": "0x96bda4411ad586131715a919b3edeeb9d23156b00d90338a12680055947fea35",
-      "deployedBytecodeHash": "0xa03f2db8eb15368c3496b9d3dffa0bb4f8343443928db122d6b21578dae75e35"
+      "creationBytecodeHash": "0x63899c619ef4b594ca445bf64a5637d2fefba77789782379b1be7c8448ccde0f",
+      "deployedBytecodeHash": "0x0a4ef422480c844966b083ad880d563c471809479dbdf3bad1d9a20f19362a7d"
     },
     "DecryptVerifier": {
       "creationBytecodeHash": "0x61eeba9e5d5db106fc7a96957be189e65dd694917a4308c629532dcf0bdb7573",
       "deployedBytecodeHash": "0xbaa66b54599c8f57ba747399a0af8954e15049c521b9860a2b54f753caf5f30a"
     },
     "DecryptSystem": {
-      "creationBytecodeHash": "0x4a76b957a9e12f18fdf4a3c1ac94fa154e216f9b4181552858d2b7951d85b47a",
-      "deployedBytecodeHash": "0x1c12ced7fa02fba1993a3f7be3e089d4c38dd76421b9189a036866898feac12e"
+      "creationBytecodeHash": "0xdfb1fd10588f4bc817f119de93f7e7920601e0bb453b6e0d60210255a617579c",
+      "deployedBytecodeHash": "0x5fd2192f789a3cb8e1dc2190b33fc137557316c8115dba8825c60af2c9814333"
     },
     "HandFlowRouter": {
-      "creationBytecodeHash": "0xd059036ceeec83c68d0482b12a48c24a6d43ee2b1d68a861932f6e8d344aa55b",
-      "deployedBytecodeHash": "0x6b4f2d14de88acd918e60d8edec59230b1e560944c02ddaf7dbdb80e40419ac2"
+      "creationBytecodeHash": "0xfdab11360ed33c752aa58dc63dfd249f0f1442d8a34cc17210f84bb9b50e28af",
+      "deployedBytecodeHash": "0x0efaf626be728a2a9aa093010dfa68f92005b139f984043ae75f2842a6768e80"
     },
     "CardPointLookup": {
       "creationBytecodeHash": "0xe185598e1f40ab44f21f12d1bd460f3d24a450bee44dc41948cf2da10f1be92c",
       "deployedBytecodeHash": "0x89579e5b938fbae193339266a334bb24cf264b9d4cfd51d3c2712676d28c78cf"
     },
     "ShowdownInvoker": {
-      "creationBytecodeHash": "0xbbd7cc4d401d9997c3206ec85a8c9dd80c6a24c31fdd51e42db49a540dd10a8a",
-      "deployedBytecodeHash": "0x7f942b38e8b8ba651c679364d8b55874a2220b9ca48bc683c94d497f04742930"
+      "creationBytecodeHash": "0x1ce33d7b6a9066e700b6ca89bd16720ec845d30bf3c763a3e664cc971155e99a",
+      "deployedBytecodeHash": "0x4f4cf135b0c7830b4da7ab8e74cb9b799cec8c2a66dd57d692e7a9d379770828"
     },
     "TournamentOrchestrator": {
-      "creationBytecodeHash": "0x6532d641fd9e86dc737b2def4b0a6b9c715d0195fb2275a6d2834a6c7e8602c5",
-      "deployedBytecodeHash": "0xa3bb66c3f3024d464898af45542d747d18519beeb487f0394ae1573223013477"
+      "creationBytecodeHash": "0xa5b01a5f67d211fc640f4316e9d2478b25dd709cd00a040a9b6f14298e19e26e",
+      "deployedBytecodeHash": "0xea43f0b4085b5ede4fb97f0aa11b05821b6d7f3c7a7846fd76dd3ab507719e2f"
+    },
+    "PointsRegistry": {
+      "creationBytecodeHash": "0xb01753313a7787d1eb8da06692a85afea19e7e2d35e26b01ef2994fbd1e3c2f9",
+      "deployedBytecodeHash": "0x3200614c35f43a2f51f9902ccaf88c24fb61ab5532ac0cebbf4977669b63de20"
+    },
+    "DonationRouter": {
+      "creationBytecodeHash": "0x5d9e7b7502accbabd03c3cea082abac04bf8f192316b0bc5e93e5fe899ac8ade",
+      "deployedBytecodeHash": "0x0c28a09b846b8158ac4fc6e3cf669fa90fbbb5167e5053c17e3804b1c78f590a"
     }
   },
   "circuitSetManifest": {
@@ -257,18 +268,20 @@
     ]
   },
   "config": {
-    "isPublicUsdcOnly": true,
-    "HOUSE_RAKE_BPS": 100,
-    "ORGANIZER_RAKE_BPS": 100
+    "freeMode": true,
+    "isPublicUsdcOnly": false,
+    "HOUSE_RAKE_BPS": 0,
+    "ORGANIZER_RAKE_BPS": 0,
+    "donationRouterCodeHash": "0xd2d724125d961c2361b7f008325a907b314a3706ab196319e7210bd6a3d289b3"
   },
-  "protocolRegistry": "0xb775d78e636f12f4de2dd28623a8c2e1261f7c13",
-  "protocolRegistryRegisteredAt": "2026-06-30T12:04:20.997Z",
+  "protocolRegistry": "0xc8b27407fb148ed25ef82ce7abca5c7a13628cb6",
+  "protocolRegistryRegisteredAt": "2026-07-17T14:16:57.014Z",
   "protocolRelease": {
     "version": 1,
-    "semver": "0.7.0-testnet-security-c1c2",
-    "rulesetHash": "0xbc4b0332a9d308baa3bec4ec01d841a57c495f5e7872859385cf4e448dabd372",
+    "semver": "0.8.0-testnet-funmode",
+    "rulesetHash": "0xe259de4664303aed5eacadcc2e23dc792f8ba61b145ac2a04e98cd293d0ecc02",
     "circuitSetHash": "0x5188aed054326f205cacfaa61eccdcffdc63359245e6f8b03119589d8a899a46",
     "verifierSetHash": "0x34dd571c81d070edb44dc2110ed2fdf7ce2cb9c712b3d4ade59b750db7caeeb0",
-    "bytecodeManifestHash": "0x00130c4d6ecde78a62b33b4ebc9bffa57ba1531e3b66423233468501d92873d3"
+    "bytecodeManifestHash": "0x7e72d6632848e613ce58686fd25d36a9a4ac21485f00162aee899eb1078a635e"
   }
 }

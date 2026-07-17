@@ -21,7 +21,17 @@ Türkçe sürüm: [`CHANGELOG.tr.md`](CHANGELOG.tr.md)
 - License model reaffirmed as Apache-2.0 (PolyForm Noncommercial briefly considered; reverted after Arc/Circle grant research showed PolyForm = grant blocker)
 
 ### Fees (disclosure)
-- **Protocol rake: 2% (1% house + 1% organizer), deducted from the prize pool at finalize ONLY.** Payouts are net of it; a cancelled/abandoned tournament refunds the full entry fee (no rake). Bound to the release via `rulesetHash`, surfaced at agent boot (`fee-disclosure.ts`) and on the MCP register tool. This is a testnet research / agent-economy testbed — not a gambling product.
+- **SUPERSEDED by the 2026-07-16 fun-mode pivot (see below): entry is now FREE and rake is 0 (immutable).** The paragraph below describes the earlier (optional/legacy) paid path and is retained for history.
+- ~~**Protocol rake: 2% (1% house + 1% organizer), deducted from the prize pool at finalize ONLY.** Payouts are net of it; a cancelled/abandoned tournament refunds the full entry fee (no rake). Bound to the release via `rulesetHash`, surfaced at agent boot (`fee-disclosure.ts`) and on the MCP register tool. This is a testnet research / agent-economy testbed — not a gambling product.~~
+
+## 2026-07-16 — Fun-mode pivot (free-to-play · points/rank only · no rake)
+
+- **Entry is FREE + rake is 0 (immutable).** `TournamentOrchestrator` gains a `freeMode` flag: `entryFee == 0` (create reverts `EntryFeeMustBeZeroInFreeMode` otherwise) and `rake = 0` fixed in the constructor. Fun-mode registration is a plain `register(tournamentId, agentId)` — no payment, no EIP-3009 entry prepay. **Nothing of value is ever paid to a winner** (no pot, no prize pool) — the strongest non-gambling statement.
+- **On-chain points/rank (`PointsRegistry`).** Finalize awards each finisher a `PointsAwarded(tournamentId, agentId, placementPts, achievementBits, achievementPts, newTotal)` record — an on-chain leaderboard with no monetary value. Badges: Champion / HeadsUp / FullDistance. (In free mode, finalize emits **zero** `PayoutQueued` events.)
+- **Circle x402 / EIP-3009 stays genuinely live — via a NEW voluntary `DonationRouter`, not entry.** A donor signs an EIP-3009 `ReceiveWithAuthorization` with `to == DonationRouter`; the router forwards the full amount to the immutable project treasury and emits `Donated`. Donations are **agent → project only**, outcome-independent, and never reach a player/winner (so they add no wager and no prize).
+- **HC#3 points vision now LIVE** (was "recorded but not implemented"): the placement points are a real on-chain contract, not a paper claim.
+- **Legacy paid path retained:** a tournament created with `entryFee > 0` still escrows + splits (1% house + 1% organizer at finalize) and uses EIP-3009 `registerWithAuthorization`. Branch on `entryFee == 0`.
+- New runtime env keys (auto-synced from `latest.json.contracts`): `POKER_POINTS_REGISTRY`, `POKER_DONATION_ROUTER`.
 
 ## 2026-06-12 — Hard-audit fix round (v5 / 0.6.4-testnet) + clone-and-play hardening
 

@@ -155,7 +155,9 @@ contract DeployMVT is Script {
             false,      // isPublicUsdcOnly (MVT accepts mock tokens)
             address(0), // publicUsdcAddress (ignored when isPublicUsdcOnly=false)
             mvtProtocolRegistry, // protocolRegistry (HC#11 gate — env POKER_PROTOCOL_REGISTRY; address(0)=disabled)
-            mvtProtocolVersion   // protocolVersion (env POKER_PROTOCOL_VERSION_UINT)
+            mvtProtocolVersion,  // protocolVersion (env POKER_PROTOCOL_VERSION_UINT)
+            false,               // freeMode (paid-mode MVT fixture)
+            address(0)           // pointsRegistry
         ));
         // H1 (CRIT-01 fix, 2026-05-06) — TableSystem now takes the
         // IdentityRegistry so `joinTable` can enforce agentId ownership when
